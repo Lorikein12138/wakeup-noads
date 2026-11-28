@@ -2826,7 +2826,7 @@ public final class CrashLogTest {
             LogPage.setAndroidUiCallsForTest(waitingUi);
             FakeSettingsActivity waitingActivity = new FakeSettingsActivity(external, cache, 8, true);
             LogPage.attachActivity(waitingActivity);
-            waitingUi.awaitRenderCount(1);
+            waitingUi.awaitListRendered();
             LogPage.Controller waitingController = registeredController(waitingActivity);
             LogStore.Entry entry = controllerResult(waitingController).entries.get(0);
             waitingController.select(entry);
@@ -2841,17 +2841,37 @@ public final class CrashLogTest {
 
             LogPage.onDestroy(waitingActivity);
             FakeAndroidUiCalls waitingRecreatedUi = new FakeAndroidUiCalls(9, 33);
+            CountDownLatch bodyCleared = new CountDownLatch(1);
+            CountDownLatch resumeRender = new CountDownLatch(1);
+            waitingRecreatedUi.afterBodyCleared = () -> {
+                bodyCleared.countDown();
+                try {
+                    check(resumeRender.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                        "the test releases the paused fresh list renderer");
+                } catch (InterruptedException failure) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(failure);
+                }
+            };
             LogPage.setAndroidUiCallsForTest(waitingRecreatedUi);
             FakeSettingsActivity waitingRecreated = new FakeSettingsActivity(external, cache, 9, true);
-            LogPage.attachActivity(waitingRecreated);
-            waitingRecreatedUi.awaitRenderCount(1);
-            awaitCondition("the WAITING_RESULT recreation finishes its fresh list read", new Condition() {
-                @Override public boolean ready() {
-                    try { return controllerResult(registeredController(waitingRecreated)).entries.size() == 1; }
-                    catch (Exception failure) { return false; }
-                }
-            });
+            String clearedSnapshot;
+            try {
+                LogPage.attachActivity(waitingRecreated);
+                check(bodyCleared.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                    "the recreated list pauses after clearing the body");
+                check(waitingRecreatedUi.renderCount == 1
+                    && controllerResult(registeredController(waitingRecreated)).entries.size() == 1
+                    && waitingRecreatedUi.listRendered.getCount() == 1,
+                    "the list result and render start are visible before the fresh list finishes rendering");
+                clearedSnapshot = viewSnapshot(waitingRecreatedUi.lastBody);
+            } finally {
+                resumeRender.countDown();
+            }
+            waitingRecreatedUi.awaitListRendered();
             String waitingFreshSnapshot = viewSnapshot(waitingRecreatedUi.lastBody);
+            check(!waitingFreshSnapshot.equals(clearedSnapshot),
+                "the normal fresh list render changes the snapshot taken after clearing the body");
             int waitingFreshRenderCount = waitingRecreatedUi.renderCount;
             LogPage.onActivityResult(waitingActivity, LogPage.EXPORT_REQUEST_CODE, LogPage.RESULT_OK,
                 new FakeResultIntent(new AndroidFakeUri("content", "content://private/waiting-stale")));
@@ -2870,7 +2890,7 @@ public final class CrashLogTest {
             LogPage.setAndroidUiCallsForTest(writingUi);
             FakeSettingsActivity writingActivity = new FakeSettingsActivity(external, cache, 10, true);
             LogPage.attachActivity(writingActivity);
-            writingUi.awaitRenderCount(1);
+            writingUi.awaitListRendered();
             LogPage.Controller writingController = registeredController(writingActivity);
             LogStore.Entry writingEntry = controllerResult(writingController).entries.get(0);
             writingController.select(writingEntry);
@@ -2891,13 +2911,9 @@ public final class CrashLogTest {
             LogPage.setAndroidUiCallsForTest(writingRecreatedUi);
             FakeSettingsActivity writingRecreated = new FakeSettingsActivity(external, cache, 11, true);
             LogPage.attachActivity(writingRecreated);
-            writingRecreatedUi.awaitRenderCount(1);
-            awaitCondition("the WRITING recreation finishes its fresh list read", new Condition() {
-                @Override public boolean ready() {
-                    try { return controllerResult(registeredController(writingRecreated)).entries.size() == 1; }
-                    catch (Exception failure) { return false; }
-                }
-            });
+            writingRecreatedUi.awaitListRendered();
+            check(controllerResult(registeredController(writingRecreated)).entries.size() == 1,
+                "the WRITING recreation finishes its fresh list read");
             String writingFreshSnapshot = viewSnapshot(writingRecreatedUi.lastBody);
             int writingFreshRenderCount = writingRecreatedUi.renderCount;
             LogPage.onActivityResult(writingActivity, LogPage.EXPORT_REQUEST_CODE, LogPage.RESULT_OK,
@@ -2921,7 +2937,7 @@ public final class CrashLogTest {
             LogPage.setAndroidUiCallsForTest(finalizingUi);
             FakeSettingsActivity finalizingActivity = new FakeSettingsActivity(external, cache, 12, true);
             LogPage.attachActivity(finalizingActivity);
-            finalizingUi.awaitRenderCount(1);
+            finalizingUi.awaitListRendered();
             LogPage.Controller finalizingController = registeredController(finalizingActivity);
             LogStore.Entry finalizingEntry = controllerResult(finalizingController).entries.get(0);
             finalizingController.select(finalizingEntry);
@@ -3009,13 +3025,9 @@ public final class CrashLogTest {
                 LogPage.setAndroidUiCallsForTest(finalizingRecreatedUi);
                 FakeSettingsActivity finalizingRecreated = new FakeSettingsActivity(external, cache, 13, true);
                 LogPage.attachActivity(finalizingRecreated);
-                finalizingRecreatedUi.awaitRenderCount(1);
-                awaitCondition("the FINALIZING recreation finishes its fresh list read", new Condition() {
-                    @Override public boolean ready() {
-                        try { return controllerResult(registeredController(finalizingRecreated)).entries.size() == 1; }
-                        catch (Exception failure) { return false; }
-                    }
-                });
+                finalizingRecreatedUi.awaitListRendered();
+                check(controllerResult(registeredController(finalizingRecreated)).entries.size() == 1,
+                    "the FINALIZING recreation finishes its fresh list read");
                 String finalizingFreshSnapshot = viewSnapshot(finalizingRecreatedUi.lastBody);
                 int finalizingFreshRenderCount = finalizingRecreatedUi.renderCount;
                 LogPage.onActivityResult(finalizingActivity, LogPage.EXPORT_REQUEST_CODE, 0, null);
@@ -4169,12 +4181,13 @@ public final class CrashLogTest {
         final List<String> toasts = Collections.synchronizedList(new ArrayList<String>());
         final Object backToken = new Object();
         final Object renderMonitor = new Object();
+        final CountDownLatch listRendered = new CountDownLatch(1);
         final int themeId, sdk;
         int openCount, backRegistrations, backUnregistrations, requestInsetsCount, detachCount, finishCount, paddingWrites;
         int recycledArrays, obtainedArrays, renderCount, dialogConstructCount;
         boolean attached = true, failOpen;
         FakeView lastScroll, lastBody, lastDialog;
-        Runnable platformBack;
+        Runnable platformBack, afterBodyCleared;
 
         FakeAndroidUiCalls(int themeId, int sdk) { this.themeId = themeId; this.sdk = sdk; }
         @Override public Object invoke(Object receiver, String method, String[] types, Object[] args) throws Exception {
@@ -4231,6 +4244,8 @@ public final class CrashLogTest {
                     if (!child.children.isEmpty()) lastBody = child.children.get(0);
                 }
                 if (view == lastScroll && child.className.equals("android.widget.LinearLayout")) lastBody = child;
+                // The footer is the final child attached by the production list renderer.
+                if (view == lastBody && LOG_FOOTER.equals(child.text)) listRendered.countDown();
                 signalRenderChange();
                 return null;
             }
@@ -4243,7 +4258,10 @@ public final class CrashLogTest {
             }
             if ("removeAllViews".equals(method)) {
                 view.removeAllViews();
-                if (view == lastBody) { synchronized (renderMonitor) { renderCount++; renderMonitor.notifyAll(); } }
+                if (view == lastBody) {
+                    synchronized (renderMonitor) { renderCount++; renderMonitor.notifyAll(); }
+                    if (afterBodyCleared != null) afterBodyCleared.run();
+                }
                 return null;
             }
             if ("getPaddingLeft".equals(method)) return view.padding[0];
@@ -4328,6 +4346,10 @@ public final class CrashLogTest {
         @Override public void requestApplyInsets(Object view) { requestInsetsCount++; }
         @Override public void finish(Object activity) { finishCount++; ((FakeActivityBase) activity).finish(); }
         @Override public void toast(Object activity, String message) { toasts.add(message); }
+        void awaitListRendered() throws InterruptedException {
+            check(listRendered.await(5, java.util.concurrent.TimeUnit.SECONDS),
+                "the production list renderer attached its footer to the body");
+        }
         void awaitRenderCount(final int minimum) throws Exception {
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             synchronized (renderMonitor) {

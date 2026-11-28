@@ -10,13 +10,13 @@ const build = await readFile('scripts/build.ps1', 'utf8');
 const testScript = await readFile('scripts/test.ps1', 'utf8');
 
 test('long-term signing initialization is explicit, protected, and refuses replacement', () => {
-  assert.match(signing, /ValidateSet\('Initialize', 'VerifyIdentity', 'Backup', 'RecordRelease', 'Release'\)/);
+  assert.match(signing, /ValidateSet\('Initialize', 'VerifyIdentity', 'Backup', 'RecordRelease', 'Release', 'SaveLocalPassword'\)/);
   assert.match(signing, /Read-ReleasePassword -MinimumLength/);
   assert.doesNotMatch(signing, /Read-Host/);
   assert.doesNotMatch(signing, /Confirm release keystore password/);
   assert.match(signing, /Initialize refuses to overwrite any existing signing target/);
-  assert.match(signing, /-keyalg RSA -keysize 3072 -sigalg SHA256withRSA -validity 10000/);
-  assert.match(signing, /'-storepass:env' \$PasswordVariable '-keypass:env' \$PasswordVariable/);
+  assert.match(signing, /'-keyalg', 'RSA', '-keysize', '3072', '-sigalg', 'SHA256withRSA', '-validity', '10000'/);
+  assert.match(signing, /'-storepass:env', \$PasswordVariable, '-keypass:env', \$PasswordVariable/);
   assert.doesNotMatch(signing, /-storepass:env=/);
   assert.match(signing, /CN=WakeupNoAds/);
   assert.match(signing, /SetEnvironmentVariable\(\$PasswordVariable, \$PreviousPassword, 'Process'\)/);
@@ -75,6 +75,7 @@ test('ReleaseSigned creates the candidate parent before moving the staged candid
 });
 
 const signingFixtureRoot = path.resolve('tools/_cache/slim-v1-signing-round4-tests');
+const signingInput = await readFile('scripts/signing-input.ps1', 'utf8');
 // Per-test roots are removed by each test; drop the shared root once it is empty.
 after(() => rmdir(signingFixtureRoot).catch(() => {}));
 const buildToolsFixture = path.resolve('tools/android-build-tools-35.0.0/android-15');
@@ -137,6 +138,7 @@ async function copySigningInputs(fixtureRoot) {
 
 function testSigningInputStub() {
   return [
+    signingInput.replace('[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)', '$env:SLIM_TEST_LOCAL_APP_DATA'),
     "function Read-ReleasePassword {param([int]$MinimumLength=0);$global:PromptCount++;Add-Content -LiteralPath $global:InputTrace -Value 'prompt';if($global:PasswordMode -eq 'cancel'){throw 'Secure password input cancelled'};$plain=if($global:PasswordMode -eq 'wrong'){$global:WrongPassword}else{$global:TestPassword};try{if($plain.Length -lt $MinimumLength){throw 'short test password'};return ConvertTo-SecureString -String $plain -AsPlainText -Force}finally{$plain=$null}}",
   ].join('\r\n');
 }
@@ -145,8 +147,10 @@ function buildMockScript(buildToolsPath) {
   const inputHelpers = signing.slice(signing.indexOf('function Get-FileSha256'), signing.indexOf('function Assert-PreSignSnapshotCurrent')).trim();
   const lines = [
     "[CmdletBinding()]",
-    "param([ValidateSet('Unsigned','ReleaseSigned','PreSignCheck')][string]$Mode='ReleaseSigned',[string]$ApplicationId='io.github.wakeupnoads',[int]$VersionCode=542,[int]$Revision=1,[string]$JavaHome,[string]$NodePath,[switch]$PrepareOnly)",
+    "param([ValidateSet('Unsigned','ReleaseSigned','PreSignCheck')][string]$Mode='ReleaseSigned',[string]$ApplicationId='io.github.wakeupnoads',[int]$VersionCode=542,[int]$Revision=1,[string]$JavaHome,[string]$NodePath,[switch]$PrepareOnly,[Security.SecureString]$InternalReleasePassword)",
     "$ErrorActionPreference='Stop'",
+    ". (Join-Path $PSScriptRoot 'signing-input.ps1')",
+    "if(Test-Path -LiteralPath Env:SLIM_V1_KEYSTORE_PASSWORD){throw 'Signing password leaked into build environment'}",
     "$Root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path",
     "$ToolchainLockPath=Join-Path $Root 'patches/slim-v1/toolchain-lock.json'",
     "$ToolchainLock=Get-Content -LiteralPath $ToolchainLockPath -Raw | ConvertFrom-Json",
@@ -179,8 +183,8 @@ function buildMockScript(buildToolsPath) {
     "$apk=Join-Path $outputDir ($releaseName+'.apk')",
     "$apksigner=@('--enable-native-access=ALL-UNNAMED','-jar',(Join-Path $tools 'lib/apksigner.jar'));$java=Join-Path $ResolvedJavaHome 'bin/java.exe'",
     "$aapt=Join-Path $tools 'aapt.exe'",
-    "& $java @apksigner sign --ks (Join-Path $signingRoot 'release.p12') --ks-key-alias 'wakeup-noads' --ks-pass 'env:SLIM_V1_KEYSTORE_PASSWORD' --key-pass 'env:SLIM_V1_KEYSTORE_PASSWORD' --out $apk $sourceApk",
-    "if($LASTEXITCODE -ne 0){throw 'mock apksigner failed'}",
+    "$signResult=Invoke-ReleasePasswordProcess $java ($apksigner+@('sign','--ks',(Join-Path $signingRoot 'release.p12'),'--ks-key-alias','wakeup-noads','--ks-pass','env:SLIM_V1_KEYSTORE_PASSWORD','--key-pass','env:SLIM_V1_KEYSTORE_PASSWORD','--out',$apk,$sourceApk)) $InternalReleasePassword",
+    "if($signResult.exitCode -ne 0){throw 'mock apksigner failed'}",
     "$verify=& $java @apksigner verify --verbose --print-certs $apk 2>&1",
     "if($LASTEXITCODE -ne 0){throw 'mock APK verify failed'}",
     "$certLine=$verify | Where-Object {$_ -match 'Signer #1 certificate SHA-256 digest:'} | Select-Object -First 1",
@@ -221,7 +225,7 @@ function signingRunnerScript() {
     "$signingScript=Join-Path $FixtureRoot 'scripts/signing.ps1'",
     "$active=Join-Path $FixtureRoot 'tools/_signing/wakeup-noads'",
     "$backup=Join-Path $FixtureRoot 'tools/_signing/wakeup-noads-backup'",
-    "[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$null,'Process')",
+    "[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',[NullString]::Value,'Process')",
     "if($FailureStage){[Environment]::SetEnvironmentVariable('SLIM_TEST_FAIL_STAGE',$FailureStage,'Process')}else{[Environment]::SetEnvironmentVariable('SLIM_TEST_FAIL_STAGE',$null,'Process')}",
     "function New-TestSecurePassword([string]$Kind){$plain=if($Kind -eq 'wrong'){$global:WrongPassword}else{$global:TestPassword};try{return ConvertTo-SecureString -String $plain -AsPlainText -Force}finally{$plain=$null}}",
     "if($SetupMode -eq 'partial'){New-Item -ItemType Directory -Path $active -Force | Out-Null}",
@@ -229,13 +233,33 @@ function signingRunnerScript() {
     "  [Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$global:TestPassword,'Process')",
     "  $null=& $signingScript -Action Initialize -JavaHome $JavaHome -SigningRoot $active -BackupRoot $backup -BuildToolsPath $BuildToolsPath -Silent",
     "  $null=& $signingScript -Action Backup -JavaHome $JavaHome -SigningRoot $active -BackupRoot $backup -BuildToolsPath $BuildToolsPath -Silent",
-    "  [Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$null,'Process')",
+    "  [Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',[NullString]::Value,'Process')",
     "}",
-    "$inheritedPassword=if($PasswordMode -eq 'stale'){[guid]::NewGuid().ToString('N')}else{$null};[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$inheritedPassword,'Process');$inheritedPassword=[Environment]::GetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD','Process')",
+    "$inheritedPassword=switch($PasswordMode){'stale'{[guid]::NewGuid().ToString('N')};'saved-environment'{[guid]::NewGuid().ToString('N')};'silent'{$global:TestPassword}};if($inheritedPassword){[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$inheritedPassword,'Process')}",
     "$exitCode=0;$message=''",
-    "try{$null=& $signingScript -Action Release -JavaHome $JavaHome -NodePath $NodePath -Revision 1 -VersionCode $VersionCode -SigningRoot $active -BackupRoot $backup -BuildToolsPath $BuildToolsPath}catch{$exitCode=1;$message=($_ | Out-String)}",
+    "$signArgs=@{JavaHome=$JavaHome;SigningRoot=$active;BackupRoot=$backup;BuildToolsPath=$BuildToolsPath}",
+    "try{",
+    "  if($PasswordMode -in @('saved','saved-verify','saved-replace-fails')){",
+    "    $null=& $signingScript -Action SaveLocalPassword @signArgs",
+    "    if($PasswordMode -eq 'saved-verify'){",
+    "      $lockPath=Join-Path $FixtureRoot 'tools/_signing/signing.lock';$held=[IO.File]::Open($lockPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)",
+    "      try{$rejected=$false;try{$null=& $signingScript -Action VerifyIdentity -UseSavedPassword @signArgs}catch{if($_.Exception.Message -notmatch 'exclusive signing lock'){throw};$rejected=$true};if(-not $rejected){throw 'Saved verification bypassed the signing workflow lock'}}finally{$held.Dispose();[IO.File]::Delete($lockPath)}",
+    "    }",
+    "    if($PasswordMode -eq 'saved-replace-fails'){",
+    "      $passwordPath=Join-Path $env:SLIM_TEST_LOCAL_APP_DATA 'wakeup-noads/release-password.dpapi';$before=(Get-FileHash -LiteralPath $passwordPath).Hash",
+    "      $promptMode=$global:PasswordMode;$global:PasswordMode='wrong';$rejected=$false;try{$null=& $signingScript -Action SaveLocalPassword -ReplaceSavedPassword @signArgs}catch{if($_.Exception.Message -notmatch 'Could not validate the PKCS12'){throw};$rejected=$true}finally{$global:PasswordMode=$promptMode}",
+    "      if(-not $rejected -or (Get-FileHash -LiteralPath $passwordPath).Hash -ne $before){throw 'Invalid password replaced the saved credential'}",
+    "    }",
+    "  }",
+    "  if($PasswordMode -eq 'saved-wrong'){",
+    "    . (Join-Path $FixtureRoot 'scripts/signing-input.ps1')",
+    "    $wrong=New-TestSecurePassword 'wrong';try{Write-SavedReleasePassword (Get-LocalReleasePasswordPath $FixtureRoot) $wrong}finally{$wrong.Dispose()}",
+    "  }",
+    "  if($PasswordMode -in @('saved-verify','saved-replace-fails')){$null=& $signingScript -Action VerifyIdentity -UseSavedPassword @signArgs}",
+    "  else{$null=& $signingScript -Action Release -UseSavedPassword:($PasswordMode -like 'saved*') -Silent:($PasswordMode -eq 'silent') -NodePath $NodePath -Revision 1 -VersionCode $VersionCode @signArgs}",
+    "}catch{$exitCode=1;$message=($_ | Out-String)}",
     "$passwordStillSet=[bool][Environment]::GetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD','Process');$processRestored=([Environment]::GetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD','Process') -ceq $inheritedPassword)",
-    "[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$null,'Process')",
+    "[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',[NullString]::Value,'Process')",
     "$traceLines=if(Test-Path -LiteralPath $trace){@(Get-Content -LiteralPath $trace)}else{@()}",
     "$leak=($message.Contains($global:TestPassword) -or $message.Contains($global:WrongPassword))",
     "foreach($file in @(Get-ChildItem -LiteralPath $FixtureRoot -Recurse -File | Where-Object {$_.Extension -in @('.json','.txt','.log')})){try{$text=Get-Content -LiteralPath $file.FullName -Raw;if($text.Contains($global:TestPassword) -or $text.Contains($global:WrongPassword)){$leak=$true}}catch{}}",
@@ -267,11 +291,13 @@ async function createSigningFixture(t, { setupMode = 'complete', failureStage = 
   await writeFile(runnerPath, signingRunnerScript());
   const tempDir = path.join(root, 'tools/_cache/tmp');
   await mkdir(tempDir, { recursive: true });
-  const childEnv = { ...process.env, TEMP: tempDir, TMP: tempDir, ANDROID_USER_HOME: path.join(root, 'tools/_cache/android-user'), HOME: path.join(root, 'tools/_cache/home') };
+  const appData = path.join(root, 'local-profile');
+  await mkdir(appData);
+  const childEnv = { ...process.env, TEMP: tempDir, TMP: tempDir, ANDROID_USER_HOME: path.join(root, 'tools/_cache/android-user'), HOME: path.join(root, 'tools/_cache/home'), SLIM_TEST_LOCAL_APP_DATA: appData };
   delete childEnv.SLIM_V1_KEYSTORE_PASSWORD;
   if (!runRelease) return { root, fixtureRoot, result: null, summary: null };
   const result = spawnSync('pwsh.exe', [
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', runnerPath,
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', runnerPath,
     fixtureRoot, javaHomeFixture, nodeFixture, path.join(fixtureRoot, 'tools/android-build-tools-35.0.0/android-15'), setupMode, failureStage, passwordMode, String(versionCode)
   ], { encoding: 'utf8', env: childEnv, timeout: 180000 });
   assert.ifError(result.error);
@@ -312,6 +338,52 @@ test('Release runs a real PowerShell key, backup, verify, signed build, history 
   const releaseDirectory = path.join(fixture.fixtureRoot, 'tools/release');
   assert.deepEqual(await readdir(releaseDirectory), [signedFixtureName]);
   assert.equal(await fileSha256(path.join(releaseDirectory, signedFixtureName)), active.releases[0].apkSha256);
+});
+
+test('saved credential runs Release without another prompt and legacy Silent still works', async (t) => {
+  for (const passwordMode of ['saved', 'silent']) {
+    const { summary, fixtureRoot } = await createSigningFixture(t, { passwordMode });
+    assert.equal(summary.exitCode, 0, `${passwordMode}: ${summary.message}`);
+    assert.equal(summary.promptCount, passwordMode === 'saved' ? 1 : 0);
+    assert.equal(summary.processRestored, true);
+    assert.equal(summary.secretLeak, false);
+    assert.deepEqual(summary.trace.slice(-3), ['prepare', 'pre-sign:542', 'build:542']);
+    const active = await readReleaseHistory(fixtureRoot, 'tools/_signing/wakeup-noads');
+    assert.equal(active.highestDeliveredVersionCode, 542);
+  }
+});
+
+test('saved credential enrollment and verification preserve history and leave no release output', async (t) => {
+  for (const passwordMode of ['saved-verify', 'saved-replace-fails']) {
+    const { summary, fixtureRoot } = await createSigningFixture(t, { passwordMode });
+    assert.equal(summary.exitCode, 0, `${passwordMode}: ${summary.message}`);
+    assert.equal(summary.promptCount, passwordMode === 'saved-verify' ? 1 : 2);
+    assert.equal(summary.passwordStillSet, false);
+    assert.equal(summary.secretLeak, false);
+    assert.ok(summary.trace.every((entry) => entry === 'prompt'));
+    for (const directory of ['wakeup-noads', 'wakeup-noads-backup']) {
+      assert.equal((await readReleaseHistory(fixtureRoot, `tools/_signing/${directory}`)).highestDeliveredVersionCode, 0);
+    }
+    await assert.rejects(readdir(path.join(fixtureRoot, 'tools/release')), { code: 'ENOENT' });
+  }
+});
+
+test('saved release fails closed without a complete identity, a credential, or a clean environment', async (t) => {
+  for (const [setupMode, passwordMode, message] of [
+    ['none', 'saved-missing', /requires a complete active and backup/],
+    ['partial', 'saved-missing', /partial signing identity/],
+    ['complete', 'saved-missing', /password or its directory is missing/],
+    ['complete', 'saved-environment', /require an environment without/],
+    ['complete', 'saved-wrong', /Could not validate the PKCS12/],
+  ]) {
+    const { summary } = await createSigningFixture(t, { setupMode, passwordMode });
+    assert.equal(summary.exitCode, 1);
+    assert.match(summary.message, message);
+    assert.equal(summary.promptCount, 0);
+    assert.deepEqual(summary.trace, []);
+    assert.equal(summary.processRestored, true);
+    assert.equal(summary.secretLeak, false);
+  }
 });
 
 test('Release rejects partial signing state before prompting and performs the fast input check before preparation', async (t) => {
@@ -424,20 +496,10 @@ $signing=Join-Path $FixtureRoot 'scripts/signing.ps1';$active=Join-Path $Fixture
 $null=& $signing -Action Initialize -JavaHome $JavaHome -Silent
 $null=& $signing -Action Backup -JavaHome $JavaHome -Silent
 $oldBytes=@{};foreach($directory in @($active,$backup)){foreach($name in @('release.p12','signing-identity.json','release-history.json')){$p=Join-Path $directory $name;$oldBytes[$p]=(Get-FileHash -LiteralPath $p).Hash}}
-$wrapper=Join-Path $FixtureRoot 'tools/_cache/keytool-input-test.ps1'
-$wrapperSource=@'
-$ErrorActionPreference='Stop';$arguments=@($args);$command=$arguments[0];Add-Content -LiteralPath $env:SLIM_TEST_KEY_TRACE -Value $command
-if($command -eq '-certreq' -and $env:SLIM_TEST_PROBE_FAIL -eq '1'){exit 37}
-& $env:SLIM_TEST_REAL_KEYTOOL @arguments
-exit $LASTEXITCODE
-'@
-$wrapperSource | Set-Content -LiteralPath $wrapper -Encoding utf8
 $source=Get-Content -LiteralPath $signing -Raw
-if($Mode -eq 'internal'){$source=$source.Replace('function Get-CertificateDigest([string]$Keystore, [string]$Alias) {','function Get-CertificateDigest([string]$Keystore, [string]$Alias) { Add-Content -LiteralPath $global:InputTrace -Value ''-list''').Replace('function Assert-PrivateKeyAccess([string]$Directory, [string]$Alias = ''wakeup-noads'') {','function Assert-PrivateKeyAccess([string]$Directory, [string]$Alias = ''wakeup-noads'') { Add-Content -LiteralPath $global:InputTrace -Value ''-certreq''')}
-else{$source=$source.Replace('function Get-ToolPath([string]$Name) {','function Get-ToolPath([string]$Name) { if($Name -eq ''keytool'' -and $env:SLIM_TEST_KEY_WRAPPER){return $env:SLIM_TEST_KEY_WRAPPER}')}
+$source=$source.Replace('function Get-CertificateDigest([string]$Keystore, [string]$Alias) {','function Get-CertificateDigest([string]$Keystore, [string]$Alias) { Add-Content -LiteralPath $global:InputTrace -Value ''-list''').Replace('function Assert-PrivateKeyAccess([string]$Directory, [string]$Alias = ''wakeup-noads'') {','function Assert-PrivateKeyAccess([string]$Directory, [string]$Alias = ''wakeup-noads'') { Add-Content -LiteralPath $global:InputTrace -Value ''-certreq''')
+if($Mode -eq 'probe'){$source=$source.Replace("'-sigalg', 'SHA256withRSA', '-file'", "'-sigalg', 'InvalidFixtureAlgorithm', '-file'")}
 $source | Set-Content -LiteralPath $signing -Encoding utf8
-$env:SLIM_TEST_KEY_WRAPPER=$wrapper;$env:SLIM_TEST_REAL_KEYTOOL=Join-Path $JavaHome 'bin/keytool.exe';$env:SLIM_TEST_KEY_TRACE=$global:InputTrace
-if($Mode -eq 'probe'){$env:SLIM_TEST_PROBE_FAIL='1'}
 if($Mode -eq 'missing'){$history=Get-Content -LiteralPath (Join-Path $active 'release-history.json') -Raw|ConvertFrom-Json;$history.highestDeliveredVersionCode=542;foreach($directory in @($active,$backup)){$history|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $directory 'release-history.json') -Encoding utf8}}
 $previous=[guid]::NewGuid().ToString('N');[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$previous,'Process')
 $message='';$failed=$false
@@ -452,21 +514,22 @@ $trace=if(Test-Path -LiteralPath $global:InputTrace){@(Get-Content -LiteralPath 
 $leak=$message.Contains($global:TestPassword) -or $message.Contains($global:WrongPassword) -or $message.Contains($previous)
 foreach($file in @(Get-ChildItem -LiteralPath $FixtureRoot -Recurse -File|Where-Object{$_.Extension -in @('.json','.txt','.log')})){$text=Get-Content -LiteralPath $file.FullName -Raw;if($text.Contains($global:TestPassword) -or $text.Contains($global:WrongPassword) -or $text.Contains($previous)){$leak=$true}}
 @{failed=$failed;message=$message;restored=$restored;unchanged=$unchanged;trace=@($trace);prompts=$global:PromptCount;secretLeak=$leak}|ConvertTo-Json -Depth 6 -Compress
-[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',$null,'Process');$global:TestPassword=$null;$global:WrongPassword=$null;$previous=$null
+[Environment]::SetEnvironmentVariable('SLIM_V1_KEYSTORE_PASSWORD',[NullString]::Value,'Process');$global:TestPassword=$null;$global:WrongPassword=$null;$previous=$null
 `;
 }
 
 for (const mode of ['correct', 'wrong', 'probe', 'cancel', 'missing', 'internal']) {
   test(`direct ReleaseSigned verifies a real identity before long work: ${mode}`, async (t) => {
     const fixture = await createSigningFixture(t, { runRelease: false });
-    const realBuildPath = path.join(fixture.fixtureRoot, 'scripts', mode === 'internal' ? 'build-real.ps1' : 'build.ps1');
-    await writeFile(realBuildPath, build.replace('function Ensure-AndroidBuildTools {',
-      "function Ensure-AndroidBuildTools { Add-Content -LiteralPath (Join-Path $Root 'trace.txt') -Value 'long-boundary';throw 'intentional test stop before long build'"));
+    const realBuildPath = path.join(fixture.fixtureRoot, 'scripts', 'build.ps1');
+    let buildSource = build.replace('function Ensure-AndroidBuildTools {',
+      "function Ensure-AndroidBuildTools { if(Test-Path -LiteralPath Env:SLIM_V1_KEYSTORE_PASSWORD){throw 'Password reached non-signing build phase'};Add-Content -LiteralPath (Join-Path $Root 'trace.txt') -Value 'long-boundary';throw 'intentional test stop before long build'");
     if (mode === 'internal') {
-      await writeFile(path.join(fixture.fixtureRoot, 'scripts/build.ps1'), buildMockScript(path.resolve(buildToolsFixture))
-        .replace("Add-Content -LiteralPath $trace -Value ('build:'+$VersionCode)",
-          "& (Join-Path $PSScriptRoot 'build-real.ps1') -Mode ReleaseSigned -ApplicationId $ApplicationId -VersionCode $VersionCode -Revision $Revision -JavaHome $JavaHome -NodePath $NodePath;return"));
+      await writeFile(path.join(fixture.fixtureRoot, 'scripts/build-fixture.ps1'), buildMockScript(path.resolve(buildToolsFixture)));
+      buildSource = buildSource.replace("$ErrorActionPreference = 'Stop'",
+        "$ErrorActionPreference = 'Stop'\nif($Mode -ne 'ReleaseSigned'){& (Join-Path $PSScriptRoot 'build-fixture.ps1') @PSBoundParameters;return}");
     }
+    await writeFile(realBuildPath, buildSource);
     const runner = path.join(fixture.root, 'direct-build-runner.ps1');
     await writeFile(runner, directBuildRunnerScript(), 'utf8');
     const temp = path.join(fixture.root, 'tools/_cache/tmp');

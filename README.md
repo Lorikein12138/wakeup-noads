@@ -71,11 +71,30 @@ pwsh scripts/build.ps1 -Mode Unsigned -NodePath <node.exe 路径> -JavaHome <JDK
 
 产物为未签名 APK，位于 `tools/_cache/slim-v1-build/unsigned/versionCode-<N>/`，需要用自己的密钥签名后才能安装。用不同密钥签名的 APK 无法覆盖安装本项目发布的正式版。
 
+### 本机保存正式签名口令
+
+维护者可在已合并的可信 `main` 工作树中，从本机交互式 PowerShell 7 录入现有主备签名身份的口令。录入后可以用同一 Windows 用户验证保存的口令，这两步只检查主备身份，不构建 APK 或消耗 versionCode。
+
+```powershell
+pwsh -NoProfile -File scripts/signing.ps1 -Action SaveLocalPassword -JavaHome <JDK 目录>
+pwsh -NoProfile -NonInteractive -File scripts/signing.ps1 -Action VerifyIdentity -UseSavedPassword -JavaHome <JDK 目录>
+```
+
+密文保存在 `%LOCALAPPDATA%\wakeup-noads\release-password.dpapi`，由当前 Windows 用户的 DPAPI 保护。重新录入时给 `SaveLocalPassword` 加 `-ReplaceSavedPassword`。得到正式签名授权后，可用以下命令沿用完整发布门禁和既有的 versionCode 推导。
+
+```powershell
+pwsh -NoProfile -NonInteractive -File scripts/signing.ps1 -Action Release -UseSavedPassword -NodePath <node.exe 路径> -JavaHome <JDK 目录>
+```
+
+保存口令的入口要求进程环境中没有 `SLIM_V1_KEYSTORE_PASSWORD`。DPAPI 密文仅供本机使用，正式身份和备份仍按原流程维护。
+
 ### 测试
 
 ```powershell
 pwsh scripts/test.ps1 -Suite <套件名> -NodePath <node.exe 路径> -JavaHome <JDK 目录>
 ```
+
+指向 `main` 的 PR 会运行 `pr-conventions` 和 `windows-checks`。分支名用 `类型/小写描述`，PR 标题和新增提交的标题用 `type(scope): 中文描述`，新增提交只写标题，PR 正文照常。托管 Windows 检查运行可独立执行的 Node 测试和 Java 运行时测试。依赖基线 APK 的构建和教务保护在本机验证。
 
 可用的套件名见 `scripts/test.ps1` 的 `-Suite` 参数。
 

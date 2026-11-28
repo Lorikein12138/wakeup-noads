@@ -10,7 +10,8 @@ param(
     [string]$JavaHome,
     [string]$NodePath,
     [string]$BaselineApk,
-    [switch]$PrepareOnly
+    [switch]$PrepareOnly,
+    [Parameter(DontShow)][Security.SecureString]$InternalReleasePassword
 )
 
 $ErrorActionPreference = 'Stop'
@@ -447,13 +448,35 @@ function Invoke-RoundtripPreservationAudit([string]$SourceApk, [string]$StageRoo
 }
 
 $buildInputPasswordVariable = 'SLIM_V1_KEYSTORE_PASSWORD'
-$buildPreviousPassword = [Environment]::GetEnvironmentVariable($buildInputPasswordVariable, 'Process')
+$buildPreviousPassword = $null
+$buildRestorePasswordEnvironment = $false
 $buildOwnsPassword = $false
 $buildSecurePassword = $null
-$buildPasswordPointer = [IntPtr]::Zero
-$buildPlainPassword = $null
 $buildWorkflowLock = $null
+function Assert-ReleaseSigningPrivateState {
+    $global:LASTEXITCODE = 0
+    & $SigningScript -Action VerifyIdentity -JavaHome $ResolvedJavaHome -SigningRoot $SigningRoot -BackupRoot (Join-Path $Root 'tools/_signing/wakeup-noads-backup') -Silent -InternalPassword $buildSecurePassword
+    if ($LASTEXITCODE -ne 0) { throw 'Active/backup release identity or private-key verification failed before the long build' }
+}
+
 try {
+$hasPasswordHandoff = $PSBoundParameters.ContainsKey('InternalReleasePassword')
+if ($Mode -eq 'ReleaseSigned' -and -not $PrepareOnly) {
+    $internalCaller = @(Get-PSCallStack | Where-Object { $_.FunctionName -eq 'Invoke-Release' -and $_.ScriptName -and
+        [string]::Equals([IO.Path]::GetFullPath($_.ScriptName), [IO.Path]::GetFullPath($SigningScript), [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
+    if ($hasPasswordHandoff -and -not $internalCaller) { throw 'In-memory release password requires the local signing workflow' }
+    if ($internalCaller -and (-not $InternalReleasePassword -or $InternalReleasePassword.Length -eq 0)) {
+        throw 'Internal ReleaseSigned call has no validated in-memory password'
+    }
+} elseif ($hasPasswordHandoff) {
+    throw 'In-memory release password is only accepted for ReleaseSigned'
+}
+if (Test-Path -LiteralPath "Env:$buildInputPasswordVariable") {
+    if ($hasPasswordHandoff) { throw 'In-memory release password requires an environment without SLIM_V1_KEYSTORE_PASSWORD' }
+    $buildPreviousPassword = [Environment]::GetEnvironmentVariable($buildInputPasswordVariable, 'Process')
+    [Environment]::SetEnvironmentVariable($buildInputPasswordVariable, [NullString]::Value, 'Process')
+    $buildRestorePasswordEnvironment = $true
+}
 if ($ApplicationId -ne 'io.github.wakeupnoads') { throw 'ApplicationId is fixed to io.github.wakeupnoads' }
 if ($Revision -lt 1 -or $VersionCode -lt 1) { throw 'Revision and VersionCode must be positive integers' }
 $CacheRoot = Assert-WithinPath $CacheRoot (Join-Path $Root 'tools/_cache') 'Build cache'
@@ -476,26 +499,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $Root 'runtime/src') -PathType Conta
 if ($Mode -eq 'ReleaseSigned' -and -not $PrepareOnly) {
     if (-not (Test-Path -LiteralPath $SigningScript -PathType Leaf)) { throw 'Long-term signing workflow is missing; ReleaseSigned will not create or rotate a key' }
     $currentSigningIdentity = Assert-ReleaseSigningPublicState
-    $internalFlow = @(Get-PSCallStack | Where-Object { $_.FunctionName -eq 'Invoke-Release' -and $_.ScriptName -and
-        [string]::Equals([IO.Path]::GetFullPath($_.ScriptName), [IO.Path]::GetFullPath($SigningScript), [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0
-    if ($internalFlow) {
-        $password = [Environment]::GetEnvironmentVariable($buildInputPasswordVariable, 'Process')
-        if ([string]::IsNullOrEmpty($password)) { throw 'Internal ReleaseSigned call has no validated process password' }
+    if ($InternalReleasePassword) {
+        $buildSecurePassword = $InternalReleasePassword
     } else {
         $lockPath = Join-Path $Root 'tools/_signing/signing.lock'
         if ((Test-Path -LiteralPath $lockPath) -and ((Get-Item -LiteralPath $lockPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Signing workflow lock is a link or reparse point' }
         try { $buildWorkflowLock = [IO.FileStream]::new($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose) }
         catch { throw 'Another signing action holds the exclusive signing lock' }
         $buildOwnsPassword = $true
-        [Environment]::SetEnvironmentVariable($buildInputPasswordVariable, $null, 'Process')
         $buildSecurePassword = Read-ReleasePassword
-        $buildPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($buildSecurePassword)
-        $buildPlainPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($buildPasswordPointer)
-        [Environment]::SetEnvironmentVariable($buildInputPasswordVariable, $buildPlainPassword, 'Process')
     }
-    $global:LASTEXITCODE = 0
-    & $SigningScript -Action VerifyIdentity -JavaHome $ResolvedJavaHome -SigningRoot $SigningRoot -BackupRoot (Join-Path $Root 'tools/_signing/wakeup-noads-backup') -Silent
-    if ($LASTEXITCODE -ne 0) { throw 'Active/backup release identity or private-key verification failed before the long build' }
+    Assert-ReleaseSigningPrivateState
     $currentSigningIdentity = Get-Content -LiteralPath (Join-Path $SigningRoot 'signing-identity.json') -Raw | ConvertFrom-Json
     if ($currentSigningIdentity.schemaVersion -ne 2 -or $currentSigningIdentity.identityId -ne $currentSigningIdentity.certificateSha256) { throw 'ReleaseSigned requires the current identity-bound schema2 key metadata' }
 }
@@ -611,7 +625,11 @@ try {
 
     $signedApk = Join-Path $output "$releaseName.apk"
     $apksignerLaunch = @('--enable-native-access=ALL-UNNAMED', '-jar', (Join-Path $BuildToolsRoot 'lib/apksigner.jar'))
-    Invoke-Logged $Java ($apksignerLaunch + @('sign', '--ks', (Join-Path $SigningRoot 'release.p12'), '--ks-key-alias', 'wakeup-noads', '--ks-pass', 'env:SLIM_V1_KEYSTORE_PASSWORD', '--key-pass', 'env:SLIM_V1_KEYSTORE_PASSWORD', '--v2-signing-enabled', 'true', '--out', $signedApk, $alignedApk)) (Join-Path $logs 'apksigner-sign.log') | Out-Null
+    $signature = Invoke-ReleasePasswordProcess $Java ($apksignerLaunch + @('sign', '--ks', (Join-Path $SigningRoot 'release.p12'),
+        '--ks-key-alias', 'wakeup-noads', '--ks-pass', 'env:SLIM_V1_KEYSTORE_PASSWORD', '--key-pass', 'env:SLIM_V1_KEYSTORE_PASSWORD',
+        '--v2-signing-enabled', 'true', '--out', $signedApk, $alignedApk)) $buildSecurePassword
+    "apksigner sign exit code: $($signature.exitCode)" | Out-File -LiteralPath (Join-Path $logs 'apksigner-sign.log') -Encoding utf8
+    if ($signature.exitCode -ne 0) { throw "apksigner sign failed with exit code $($signature.exitCode)" }
     Invoke-Logged $Java ($apksignerLaunch + @('verify', '--verbose', '--print-certs', $signedApk)) (Join-Path $logs 'apksigner-verify.log') | Out-Null
     Invoke-Logged (Join-Path $BuildToolsRoot 'zipalign.exe') @('-c', '-P', '16', '-v', '4', $signedApk) (Join-Path $logs 'zipalign-check.log') | Out-Null
     $actualApk = Get-ApkBadging $signedApk (Join-Path $logs 'aapt-badging.log')
@@ -769,9 +787,8 @@ try {
 }
 } finally {
     if ($buildWorkflowLock) { $buildWorkflowLock.Dispose() }
-    if ($buildOwnsPassword) { [Environment]::SetEnvironmentVariable($buildInputPasswordVariable, $buildPreviousPassword, 'Process') }
-    if ($buildPasswordPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($buildPasswordPointer) }
-    if ($buildSecurePassword) { $buildSecurePassword.Dispose() }
-    $buildPlainPassword = $null
+    if ($buildRestorePasswordEnvironment) { [Environment]::SetEnvironmentVariable($buildInputPasswordVariable, $buildPreviousPassword, 'Process') }
+    if ($buildOwnsPassword -and $buildSecurePassword) { $buildSecurePassword.Dispose() }
+    $buildSecurePassword = $null
     $buildPreviousPassword = $null
 }
