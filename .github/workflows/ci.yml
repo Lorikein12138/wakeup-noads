@@ -1,0 +1,135 @@
+name: PR CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-conventions:
+    name: pr-conventions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 检查分支名、PR 标题和提交格式
+        shell: python
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          import os
+          import re
+          import subprocess
+
+          types = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+          branch_pattern = re.compile(rf"(?:{types})/[a-z0-9][a-z0-9._-]*")
+          title_pattern = re.compile(rf"(?:{types})\([^()\s]+\): (\S[^\r\n]*)")
+          han_pattern = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+
+          def valid_title(title):
+              match = title_pattern.fullmatch(title)
+              return match is not None and han_pattern.search(match.group(1)) is not None
+
+          base, head = (os.environ[name] for name in ("BASE_SHA", "HEAD_SHA"))
+          if any(not re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
+              raise SystemExit("PR 的 base 或 head SHA 无效")
+
+          errors = []
+          if not branch_pattern.fullmatch(os.environ["PR_BRANCH"]):
+              errors.append("分支名须符合 类型/小写描述")
+          if not valid_title(os.environ["PR_TITLE"]):
+              errors.append("PR 标题须符合 type(scope): 中文描述")
+
+          log = subprocess.run(
+              ["git", "log", "--encoding=UTF-8", "--format=%H%x00%B%x00", f"{base}..{head}"],
+              check=True, capture_output=True,
+          ).stdout.decode("utf-8")
+          fields = log.split("\0")
+          if not log or len(fields) % 2 != 1 or fields[-1].strip():
+              raise SystemExit("PR 没有可核对的提交")
+          for sha, message in zip(fields[0:-1:2], fields[1:-1:2]):
+              first_line, _, remainder = message.partition("\n")
+              if not valid_title(first_line.removesuffix("\r")):
+                  errors.append(f"提交 {sha.strip()} 的标题须符合 type(scope): 中文描述")
+              if remainder.strip():
+                  errors.append(f"提交 {sha.strip()} 只能写标题，不能有正文")
+
+          diff = subprocess.run(
+              ["git", "diff", "--check", base, "HEAD"],
+              capture_output=True, text=True, encoding="utf-8", errors="replace",
+          )
+          if diff.returncode:
+              for line in (diff.stdout + diff.stderr).splitlines():
+                  print(f"  {line}")
+              errors.append("合并候选的 Git 空白检查失败")
+          for error in errors:
+              print(f"::error::{error}")
+          if errors:
+              raise SystemExit(1)
+          print(f"已核对分支名、PR 标题、{(len(fields) - 1) // 2} 个提交格式及合并候选差异。")
+
+  windows-checks:
+    name: windows-checks
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      DOTNET_PROCESSOR_COUNT: '4'
+      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=4 --enable-native-access=ALL-UNNAMED'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: 运行独立 Node 测试和 Java 运行时测试
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'
+          $nodePath = Get-Command node.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source
+          "PowerShell $($PSVersionTable.PSVersion)"
+          & $nodePath --version
+          & (Join-Path $env:JAVA_HOME 'bin/java.exe') --version
+
+          foreach ($file in @(
+            'tests/patch-engine.test.mjs',
+            'tests/version-naming.test.mjs',
+            'tests/signing-input.test.mjs',
+            'tests/signing-password.test.mjs'
+          )) {
+            Write-Output "Running $file"
+            $output = @(& $nodePath --test --test-concurrency=1 --test-reporter=tap $file)
+            $output | Write-Output
+            if (-not ($output -cmatch '^# tests [1-9][0-9]*$') -or
+                -not ($output -cmatch '^# pass [1-9][0-9]*$') -or
+                -not ($output -cmatch '^# fail 0$') -or
+                -not ($output -cmatch '^# cancelled 0$') -or
+                -not ($output -cmatch '^# skipped 0$') -or
+                -not ($output -cmatch '^# todo 0$')) {
+              throw "$file did not complete with zero failed, cancelled, skipped or todo tests"
+            }
+          }
+
+          $runtime = @(./scripts/test.ps1 -Suite runtime -NodePath $nodePath -JavaHome $env:JAVA_HOME)
+          $runtime | Write-Output
+          if ($runtime -cnotcontains 'Java runtime suites passed.') { throw 'Java runtime suite did not report success' }

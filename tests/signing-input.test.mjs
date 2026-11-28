@@ -115,8 +115,9 @@ test('secure reader cancels and fails closed on EOF, redirected input, or read e
 });
 
 test('shared signing input is side-effect free and never reads a password from Read-Host or environment', () => {
-  assert.match(source, /function Read-ReleasePasswordCore/);
-  assert.match(source, /\[Console\]::ReadKey\(\$true\)/);
-  assert.match(source, /\[Console\]::KeyAvailable/);
-  assert.doesNotMatch(source, /Read-Host|SLIM_V1_KEYSTORE_PASSWORD|ConvertTo-SecureString|Write-Output/);
+  const inputReader = source.split('function Invoke-ReleasePasswordProcess')[0];
+  assert.match(inputReader, /function Read-ReleasePasswordCore/);
+  assert.match(inputReader, /\[Console\]::ReadKey\(\$true\)/);
+  assert.match(inputReader, /\[Console\]::KeyAvailable/);
+  assert.doesNotMatch(inputReader, /Read-Host|SLIM_V1_KEYSTORE_PASSWORD|ConvertTo-SecureString|Write-Output/);
 });

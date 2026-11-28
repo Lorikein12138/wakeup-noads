@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Initialize', 'VerifyIdentity', 'Backup', 'RecordRelease', 'Release')]
+    [ValidateSet('Initialize', 'VerifyIdentity', 'Backup', 'RecordRelease', 'Release', 'SaveLocalPassword')]
     [string]$Action,
     [string]$JavaHome,
     [string]$ApkPath,
@@ -15,7 +15,10 @@ param(
     [int]$Revision = 1,
     [ValidateRange(0, 2099999999)]
     [int]$VersionCode = 0,
-    [switch]$Silent
+    [switch]$Silent,
+    [switch]$UseSavedPassword,
+    [switch]$ReplaceSavedPassword,
+    [Parameter(DontShow)][Security.SecureString]$InternalPassword
 )
 
 $ErrorActionPreference = 'Stop'
@@ -31,10 +34,8 @@ $KeystorePath = Join-Path $SigningRoot 'release.p12'
 $IdentityPath = Join-Path $SigningRoot 'signing-identity.json'
 $HistoryPath = Join-Path $SigningRoot 'release-history.json'
 $PasswordVariable = 'SLIM_V1_KEYSTORE_PASSWORD'
-$PreviousPassword = [Environment]::GetEnvironmentVariable($PasswordVariable, 'Process')
-$CreatedPassword = $false
-$PasswordPointer = [IntPtr]::Zero
-$Password = $null
+$PreviousPassword = $null
+$RestorePasswordEnvironment = $false
 $SecurePassword = $null
 $SigningScriptPath = $PSCommandPath
 . (Join-Path $PSScriptRoot 'signing-input.ps1')
@@ -50,12 +51,6 @@ function Get-ToolPath([string]$Name) {
     $toolPath = Join-Path $resolvedJavaHome "bin/$Name.exe"
     if (-not (Test-Path -LiteralPath $toolPath -PathType Leaf)) { throw "JDK tool is missing: $toolPath" }
     return $toolPath
-}
-
-function Convert-SecureString([Security.SecureString]$Value) {
-    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Value)
-    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
 }
 
 function Assert-ReleaseLocalInputs {
@@ -136,27 +131,27 @@ function Assert-PreSignSnapshotCurrent($Metadata, [string]$ResolvedJavaHome, [st
 }
 
 function Set-KeystorePassword([switch]$NewIdentity) {
-    if ($Silent) {
-        $current = [Environment]::GetEnvironmentVariable($PasswordVariable, 'Process')
-        if ([string]::IsNullOrEmpty($current)) { throw 'No password was supplied to this internal signing step' }
-        $script:Password = $current
-        return
+    $script:SecurePassword = if ($UseSavedPassword) {
+        Read-SavedReleasePassword (Get-LocalReleasePasswordPath $ProjectRoot)
+    } elseif ($InternalPassword) {
+        $InternalPassword.Copy()
+    } elseif ($Silent) {
+        if ([string]::IsNullOrEmpty($PreviousPassword)) { throw 'No password was supplied to this internal signing step' }
+        $secure = ConvertTo-SecureString -String $PreviousPassword -AsPlainText -Force
+        $secure.MakeReadOnly()
+        $secure
+    } else {
+        Read-ReleasePassword -MinimumLength $(if ($NewIdentity) { 6 } else { 0 })
     }
-    $script:CreatedPassword = $true
-    [Environment]::SetEnvironmentVariable($PasswordVariable, $null, 'Process')
-    $script:SecurePassword = Read-ReleasePassword -MinimumLength $(if ($NewIdentity) { 6 } else { 0 })
-    $script:PasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($script:SecurePassword)
-    $script:Password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($script:PasswordPointer)
-    [Environment]::SetEnvironmentVariable($PasswordVariable, $script:Password, 'Process')
 }
 
 function Get-CertificateDigest([string]$Keystore, [string]$Alias) {
     $keytool = Get-ToolPath 'keytool'
-    $listing = & $keytool -list -v -storetype PKCS12 -keystore $Keystore -alias $Alias '-storepass:env' $PasswordVariable 2>&1
-    if ($LASTEXITCODE -ne 0) { throw 'Could not validate the PKCS12 release identity; password, alias, or keystore is invalid' }
-    $fingerprint = $listing | Where-Object { $_ -match '^\s*SHA256:\s*' } | Select-Object -First 1
-    if (-not $fingerprint) { throw 'keytool did not report a SHA-256 certificate fingerprint' }
-    return (($fingerprint -replace '^\s*SHA256:\s*', '').Replace(':', '').Trim().ToUpperInvariant())
+    $result = Invoke-ReleasePasswordProcess $keytool @('-list', '-v', '-storetype', 'PKCS12', '-keystore', $Keystore,
+        '-alias', $Alias, '-storepass:env', $PasswordVariable) $SecurePassword -ReadCertificate
+    if ($result.exitCode -ne 0) { throw 'Could not validate the PKCS12 release identity; password, alias, or keystore is invalid' }
+    if (-not $result.certificateSha256) { throw 'keytool did not report a SHA-256 certificate fingerprint' }
+    return $result.certificateSha256
 }
 
 function Read-Identity([string]$Directory) {
@@ -191,8 +186,9 @@ function Assert-PrivateKeyAccess([string]$Directory, [string]$Alias = 'wakeup-no
     New-Item -ItemType Directory -Path $probeRoot -Force | Out-Null
     $csrPath = Join-Path $probeRoot 'private-key-access.csr'
     try {
-        $null = & $keytool -certreq -storetype PKCS12 -keystore (Join-Path $Directory 'release.p12') -alias $Alias -sigalg SHA256withRSA -file $csrPath '-storepass:env' $PasswordVariable '-keypass:env' $PasswordVariable 2>&1
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $csrPath -PathType Leaf) -or (Get-Item -LiteralPath $csrPath).Length -eq 0) {
+        $result = Invoke-ReleasePasswordProcess $keytool @('-certreq', '-storetype', 'PKCS12', '-keystore', (Join-Path $Directory 'release.p12'),
+            '-alias', $Alias, '-sigalg', 'SHA256withRSA', '-file', $csrPath, '-storepass:env', $PasswordVariable, '-keypass:env', $PasswordVariable) $SecurePassword
+        if ($result.exitCode -ne 0 -or -not (Test-Path -LiteralPath $csrPath -PathType Leaf) -or (Get-Item -LiteralPath $csrPath).Length -eq 0) {
             throw 'Private-key access probe failed; no build, signature, or release registration was started'
         }
         return Get-FileSha256 $csrPath
@@ -417,6 +413,8 @@ function Invoke-SigningInternalAction([string]$ActionName, [string]$CandidateApk
         $parameters.ApkPath = $CandidateApk
         $parameters.MetadataPath = $CandidateMetadata
         $parameters.PreservationEvidencePath = $CandidateEvidence
+    } else {
+        $parameters.InternalPassword = $SecurePassword
     }
     $global:LASTEXITCODE = 0
     & $script:SigningScriptPath @parameters
@@ -450,6 +448,25 @@ function Enter-SigningWorkflowLock {
     catch { throw 'Another signing action holds the exclusive signing lock' }
 }
 
+function Save-LocalReleasePassword {
+    $null = Assert-CurrentIdentityPair -PublicOnly
+    $path = Get-LocalReleasePasswordPath $ProjectRoot
+    $owner = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $null = Test-ReleasePasswordDestination $path $owner -Replace:$ReplaceSavedPassword
+    Set-KeystorePassword
+    $null = Assert-CurrentIdentityPair -ProbePrivateKeys
+    Write-SavedReleasePassword $path $SecurePassword -Replace:$ReplaceSavedPassword
+    Write-Output 'Saved the release password for the current Windows user.'
+}
+
+function Invoke-VerifySigningIdentity {
+    $null = Get-ToolPath 'keytool'
+    $null = Assert-CurrentIdentityPair -PublicOnly
+    Set-KeystorePassword
+    $identity = Assert-CurrentIdentityPair -ProbePrivateKeys
+    if (-not $Silent) { Write-Output "Signing identity pair verified. Identity ID: $($identity.active.identityId)" }
+}
+
 function Invoke-Release {
     if ($Revision -lt 1) { throw 'Release revision is invalid' }
     Assert-ReleaseLocalInputs
@@ -471,6 +488,7 @@ function Invoke-Release {
     if ($activeExists -ne $backupExists) { throw 'Release found a partial signing identity/backup state; no files were changed' }
     $needsInitialization = -not $activeExists
     if ($needsInitialization) {
+        if ($UseSavedPassword) { throw 'Saved password release requires a complete active and backup signing identity' }
         $expectedVersionCode = 542
     } else {
         $pair = Assert-CurrentIdentityPair -PublicOnly
@@ -585,7 +603,7 @@ function Invoke-Release {
     if ($existingRegistration.Count -eq 1 -and -not $hasReadyCandidate) { throw 'Registered candidate has lost its owned ready evidence; it will not be rebuilt or overwritten' }
     if (-not $hasReadyCandidate) {
         $global:LASTEXITCODE = 0
-        & $buildScript -Mode ReleaseSigned -ApplicationId 'io.github.wakeupnoads' -VersionCode $targetVersionCode -Revision $Revision -JavaHome $ResolvedJavaHome -NodePath $resolvedNode
+        & $buildScript -Mode ReleaseSigned -ApplicationId 'io.github.wakeupnoads' -VersionCode $targetVersionCode -Revision $Revision -JavaHome $ResolvedJavaHome -NodePath $resolvedNode -InternalReleasePassword $SecurePassword
         if ($LASTEXITCODE -ne 0) { throw "ReleaseSigned build failed with exit code $LASTEXITCODE" }
     }
     if (-not (Test-Path -LiteralPath $metadataPath -PathType Leaf)) { throw 'Candidate metadata is missing after ReleaseSigned' }
@@ -619,14 +637,29 @@ function Invoke-Release {
 
 try {
     if ($MyInvocation.InvocationName -eq '.') { return }
+    if (($UseSavedPassword -and ($Action -notin @('Release', 'VerifyIdentity') -or $Silent)) -or
+        ($Action -eq 'SaveLocalPassword' -and $Silent) -or ($ReplaceSavedPassword -and $Action -ne 'SaveLocalPassword')) {
+        throw 'Use -UseSavedPassword only with Release or VerifyIdentity, -ReplaceSavedPassword only with SaveLocalPassword, and omit -Silent for saved password modes'
+    }
+    if ($PSBoundParameters.ContainsKey('InternalPassword')) {
+        $caller = @(Get-PSCallStack)[1]
+        $expectedScript = if ($Action -eq 'VerifyIdentity') { Join-Path $PSScriptRoot 'build.ps1' } else { $PSCommandPath }
+        $expectedFunction = if ($Action -eq 'VerifyIdentity') { 'Assert-ReleaseSigningPrivateState' } else { 'Invoke-SigningInternalAction' }
+        if (-not $Silent -or $Action -notin @('VerifyIdentity', 'Initialize', 'Backup') -or -not $InternalPassword -or
+            $InternalPassword.Length -eq 0 -or $caller.ScriptName -ne $expectedScript -or $caller.FunctionName -ne $expectedFunction) {
+            throw 'In-memory signing password requires a validated internal caller'
+        }
+    }
+    if (Test-Path -LiteralPath "Env:$PasswordVariable") {
+        if ($UseSavedPassword -or $Action -eq 'SaveLocalPassword') { throw 'Saved password modes require an environment without SLIM_V1_KEYSTORE_PASSWORD' }
+        $PreviousPassword = [Environment]::GetEnvironmentVariable($PasswordVariable, 'Process')
+        [Environment]::SetEnvironmentVariable($PasswordVariable, [NullString]::Value, 'Process')
+        $RestorePasswordEnvironment = $true
+    }
     if ($Action -eq 'Initialize') {
         $null = Get-ToolPath 'keytool'
         if ((Test-Path -LiteralPath $KeystorePath) -or (Test-Path -LiteralPath $IdentityPath) -or (Test-Path -LiteralPath $HistoryPath)) { throw 'Initialize refuses to overwrite any existing signing target' }
         Set-KeystorePassword -NewIdentity
-    } elseif ($Action -eq 'VerifyIdentity') {
-        $null = Get-ToolPath 'keytool'
-        $null = Assert-CurrentIdentityPair -PublicOnly
-        Set-KeystorePassword
     } elseif ($Action -eq 'Backup') {
         $null = Get-ToolPath 'keytool'
         $null = Read-Identity $SigningRoot
@@ -641,8 +674,10 @@ try {
             }
             New-Item -ItemType Directory -Path $SigningRoot -Force | Out-Null
             $keytool = Get-ToolPath 'keytool'
-            $keytoolOutput = & $keytool -genkeypair -alias 'wakeup-noads' -keystore $KeystorePath -storetype PKCS12 -keyalg RSA -keysize 3072 -sigalg SHA256withRSA -validity 10000 -dname 'CN=WakeupNoAds' -noprompt '-storepass:env' $PasswordVariable '-keypass:env' $PasswordVariable 2>&1
-            if ($LASTEXITCODE -ne 0) { throw 'keytool failed to create the release key; no signing action continued' }
+            $result = Invoke-ReleasePasswordProcess $keytool @('-genkeypair', '-alias', 'wakeup-noads', '-keystore', $KeystorePath,
+                '-storetype', 'PKCS12', '-keyalg', 'RSA', '-keysize', '3072', '-sigalg', 'SHA256withRSA', '-validity', '10000',
+                '-dname', 'CN=WakeupNoAds', '-noprompt', '-storepass:env', $PasswordVariable, '-keypass:env', $PasswordVariable) $SecurePassword
+            if ($result.exitCode -ne 0) { throw 'keytool failed to create the release key; no signing action continued' }
             $certificateSha256 = Get-CertificateDigest $KeystorePath 'wakeup-noads'
             $probeHash = Assert-PrivateKeyAccess $SigningRoot 'wakeup-noads'
             $keystoreSha256 = Get-FileSha256 $KeystorePath
@@ -666,8 +701,12 @@ try {
             if (-not $Silent) { Write-Output "Initialized release identity. Certificate SHA-256: $certificateSha256" }
         }
         'VerifyIdentity' {
-            $identity = Assert-CurrentIdentityPair -ProbePrivateKeys
-            if (-not $Silent) { Write-Output "Signing identity pair verified. Identity ID: $($identity.active.identityId)" }
+            if ($UseSavedPassword) {
+                $releaseLock = Enter-SigningWorkflowLock
+                try { Invoke-VerifySigningIdentity } finally { $releaseLock.Dispose() }
+            } else {
+                Invoke-VerifySigningIdentity
+            }
         }
         'Backup' {
             $identity = Assert-KeystoreMatchesIdentity $SigningRoot
@@ -689,6 +728,10 @@ try {
         'Release' {
             $releaseLock = Enter-SigningWorkflowLock
             try { Invoke-Release } finally { $releaseLock.Dispose() }
+        }
+        'SaveLocalPassword' {
+            $releaseLock = Enter-SigningWorkflowLock
+            try { Save-LocalReleasePassword } finally { $releaseLock.Dispose() }
         }
         'RecordRelease' {
             if (-not $ApkPath -or -not $MetadataPath -or -not $PreservationEvidencePath) { throw 'RecordRelease requires -ApkPath, -MetadataPath, and -PreservationEvidencePath' }
@@ -757,14 +800,8 @@ try {
         }
     }
 } finally {
-    if ($CreatedPassword) { [Environment]::SetEnvironmentVariable($PasswordVariable, $PreviousPassword, 'Process') }
-    $Password = $null
-    if ($PasswordPointer -ne [IntPtr]::Zero) {
-        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($PasswordPointer)
-        $PasswordPointer = [IntPtr]::Zero
-    }
+    if ($RestorePasswordEnvironment) { [Environment]::SetEnvironmentVariable($PasswordVariable, $PreviousPassword, 'Process') }
     if ($SecurePassword) { $SecurePassword.Dispose() }
     $SecurePassword = $null
-    $plainPassword = $null
     $PreviousPassword = $null
 }
