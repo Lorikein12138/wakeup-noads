@@ -36,12 +36,75 @@ $PatchSpecPath = Join-Path $Root 'patches/slim-v1/patch-spec.json'
 $BaselineApk = if ($BaselineApk) { [IO.Path]::GetFullPath($BaselineApk) } else { Join-Path $Root $Lock.baseline.path }
 . (Join-Path $PSScriptRoot 'signing-input.ps1')
 
+function Get-OfficialSmaliRoots([string]$ApkPath) {
+    $apk = [IO.Compression.ZipFile]::OpenRead($ApkPath)
+    try {
+        $dexNames = @($apk.Entries | Where-Object { $_.FullName -cmatch '^classes[0-9]*\.dex$' } | ForEach-Object FullName)
+        if ($dexNames.Count -eq 0) { throw 'Baseline APK contains no DEX entries' }
+        $expectedNames = for ($number = 1; $number -le $dexNames.Count; $number++) {
+            if ($number -eq 1) { 'classes.dex' } else { "classes$number.dex" }
+        }
+        if (Compare-Object $expectedNames $dexNames -CaseSensitive) { throw 'Baseline APK DEX entries must be contiguous from classes.dex' }
+        for ($number = 1; $number -le $dexNames.Count; $number++) {
+            if ($number -eq 1) { 'smali' } else { "smali_classes$number" }
+        }
+    } finally {
+        $apk.Dispose()
+    }
+}
+
+function Move-ReviewedOfficialDexClasses([string]$Decoded, [string]$ApkPath, $Relocations) {
+    if (-not $Relocations) { return }
+    $decodedPath = (Resolve-Path -LiteralPath $Decoded).Path
+    $decodedPrefix = $decodedPath.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $roots = @(Get-OfficialSmaliRoots $ApkPath)
+    $descriptors = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $moves = foreach ($relocation in $Relocations) {
+        $descriptor = [string]$relocation.classDescriptor
+        if ($descriptor -cnotmatch '^L(?:[A-Za-z0-9_$]+/)+[A-Za-z0-9_$]+;$' -or -not $descriptors.Add($descriptor)) {
+            throw "Invalid or duplicate reviewed DEX class descriptor: $descriptor"
+        }
+        if ($relocation.sourceDex -cnotin $roots -or $relocation.targetDex -cnotin $roots -or $relocation.sourceDex -ceq $relocation.targetDex) {
+            throw "Invalid official DEX relocation for $descriptor"
+        }
+        $relativePath = $descriptor.Substring(1, $descriptor.Length - 2).Replace('/', [IO.Path]::DirectorySeparatorChar) + '.smali'
+        $source = Get-Item -LiteralPath (Join-Path $decodedPath $relocation.sourceDex $relativePath)
+        $destination = [IO.Path]::GetFullPath((Join-Path $decodedPath $relocation.targetDex $relativePath))
+        if ($source.PSIsContainer -or ($source.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            -not $source.FullName.StartsWith($decodedPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+            -not $destination.StartsWith($decodedPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+            (Test-Path -LiteralPath $destination)) {
+            throw "Unsafe or occupied official DEX relocation path for $descriptor"
+        }
+        $header = (Get-Content -LiteralPath $source.FullName -TotalCount 1)
+        if (-not $header.EndsWith(' ' + $descriptor, [StringComparison]::Ordinal) -or
+            (Get-Sha256 $source.FullName) -cne $relocation.sourceSha256) {
+            throw "Reviewed official DEX class differs from locked source: $descriptor"
+        }
+        [pscustomobject]@{ Source = $source.FullName; Destination = $destination }
+    }
+    foreach ($move in $moves) {
+        $null = New-Item -ItemType Directory -Path (Split-Path -Parent $move.Destination) -Force
+        Move-Item -LiteralPath $move.Source -Destination $move.Destination
+    }
+}
+
 function Install-RuntimeSmali {
-    param([Parameter(Mandatory)][string]$HelperSmali, [Parameter(Mandatory)][string]$Decoded)
+    param(
+        [Parameter(Mandatory)][string]$HelperSmali,
+        [Parameter(Mandatory)][string]$Decoded,
+        [Parameter(Mandatory)][string]$ApkPath
+    )
     if (-not (Test-Path -LiteralPath $HelperSmali -PathType Container)) { throw 'Carrier decoding produced no helper smali' }
-    $destination = Join-Path $Decoded 'smali_classes9'
-    $originalDexRoots = @(Get-ChildItem -LiteralPath $Decoded -Directory | Where-Object { $_.Name -match '^smali(?:_classes\d+)?$' })
-    if (Test-Path -LiteralPath $destination) { throw 'smali_classes9 already exists in baseline; refusing to overwrite classes' }
+    $officialRoots = @(Get-OfficialSmaliRoots $ApkPath)
+    $destination = Join-Path $Decoded "smali_classes$($officialRoots.Count + 1)"
+    $originalDexRoots = @(Get-ChildItem -LiteralPath $Decoded -Force | Where-Object { $_.Name -match '^smali(?:_classes[0-9]+)?$' })
+    if (Test-Path -LiteralPath $destination) { throw "$(Split-Path -Leaf $destination) already exists in baseline; refusing to overwrite classes" }
+    if (($originalDexRoots | Where-Object { -not $_.PSIsContainer -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) }) -or
+        $originalDexRoots.Count -ne $officialRoots.Count -or
+        (Compare-Object $officialRoots @($originalDexRoots.Name) -CaseSensitive)) {
+        throw 'Decoded baseline DEX roots do not match the contiguous official APK entries'
+    }
     $helperClasses = @(Get-ChildItem -LiteralPath $HelperSmali -Recurse -Filter '*.smali' -File)
     if ($helperClasses.Count -eq 0) { throw 'Carrier decoding produced no helper smali classes' }
     $originalDescriptors = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -593,7 +656,8 @@ try {
     $helperDecoded = Join-Path $work 'helper-decoded'
     Invoke-Logged $Java @("-Djava.io.tmpdir=$temp", '-jar', $ApktoolJar, 'd', '-f', '-r', '--no-assets', '-p', $ApktoolCache, '-o', $helperDecoded, $carrierApk) (Join-Path $logs 'decode-carrier.log') | Out-Null
     $helperSmali = Join-Path $helperDecoded 'smali'
-    Install-RuntimeSmali -HelperSmali $helperSmali -Decoded $decoded
+    Move-ReviewedOfficialDexClasses -Decoded $decoded -ApkPath $BaselineApk -Relocations $Lock.dexRelocations
+    Install-RuntimeSmali -HelperSmali $helperSmali -Decoded $decoded -ApkPath $BaselineApk
 
     $unsignedApk = Join-Path $output "$releaseName-unsigned.apk"
     Invoke-Logged $Java @("-Djava.io.tmpdir=$temp", '-jar', $ApktoolJar, 'b', '-p', $ApktoolCache, '-o', $unsignedApk, $decoded) (Join-Path $logs 'apktool-build.log') | Out-Null

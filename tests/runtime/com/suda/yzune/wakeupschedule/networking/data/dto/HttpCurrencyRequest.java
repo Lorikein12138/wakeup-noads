@@ -1,7 +1,8 @@
-package com.suda.yzune.wakeupschedule.aaa.v1;
+package com.suda.yzune.wakeupschedule.networking.data.dto;
 
 public final class HttpCurrencyRequest {
     public static final class OooO00o {
+        public boolean __needCache;
         public final String __url = "";
         private final String actualUrl;
 

@@ -340,10 +340,10 @@
     {
       "id": "T19-E33-uri-matcher-authority",
       "evidence": "E33",
-      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/ScheduleContentProvider.smali",
+      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider.smali",
       "method": {
-        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/ScheduleContentProvider;",
-        "methodDescriptor": "public static final OooO0oo(Lcom/suda/yzune/wakeupschedule/ScheduleContentProvider;)Landroid/content/UriMatcher;"
+        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;",
+        "methodDescriptor": "public static final OooO0oo(Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;)Landroid/content/UriMatcher;"
       },
       "expectedOriginal": "const-string v3, \"com.suda.yzune.wakeupschedule.provider\"",
       "replacement": "const-string v3, \"{{applicationId}}.provider\"",
@@ -352,9 +352,9 @@
     {
       "id": "T19-E33-self-caller-package",
       "evidence": "E33",
-      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/ScheduleContentProvider.smali",
+      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider.smali",
       "method": {
-        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/ScheduleContentProvider;",
+        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;",
         "methodDescriptor": "public query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;"
       },
       "expectedOriginal": "const-string p2, \"com.suda.yzune.wakeupschedule\"",
@@ -364,10 +364,10 @@
     {
       "id": "T19-E34-widget-refresh-uri",
       "evidence": "E34",
-      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/utils/AppWidgetUtils.smali",
+      "relativePath": "smali_classes6/o0o000OO/OooOOO0.smali",
       "method": {
-        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/utils/AppWidgetUtils;",
-        "methodDescriptor": "public final OooOOO0(Landroid/content/Context;Z)V"
+        "classDescriptor": "Lo0o000OO/OooOOO0;",
+        "methodDescriptor": "public final OooO00o(Landroid/content/Context;Z)V"
       },
       "expectedOriginal": "content://com.suda.yzune.wakeupschedule.provider/refresh",
       "replacement": "content://{{applicationId}}.provider/refresh",
@@ -376,10 +376,10 @@
     {
       "id": "T19-E34-widget-table-id-uri",
       "evidence": "E34",
-      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/utils/AppWidgetUtils.smali",
+      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/widgets/AppWidgetUtils.smali",
       "method": {
-        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/utils/AppWidgetUtils;",
-        "methodDescriptor": "public final OooOOoo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V"
+        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/widgets/AppWidgetUtils;",
+        "methodDescriptor": "public final OooOOOo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V"
       },
       "expectedOriginal": "content://com.suda.yzune.wakeupschedule.provider/show_table_id",
       "replacement": "content://{{applicationId}}.provider/show_table_id",
@@ -388,10 +388,10 @@
     {
       "id": "T19-E34-widget-config-uri",
       "evidence": "E34",
-      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/utils/AppWidgetUtils.smali",
+      "relativePath": "smali_classes6/com/suda/yzune/wakeupschedule/widgets/AppWidgetUtils.smali",
       "method": {
-        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/utils/AppWidgetUtils;",
-        "methodDescriptor": "public final OooOOoo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V"
+        "classDescriptor": "Lcom/suda/yzune/wakeupschedule/widgets/AppWidgetUtils;",
+        "methodDescriptor": "public final OooOOOo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V"
       },
       "expectedOriginal": "content://com.suda.yzune.wakeupschedule.provider/table_config/",
       "replacement": "content://{{applicationId}}.provider/table_config/",

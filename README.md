@@ -6,6 +6,8 @@ WakeUp 课程表的非官方精简版：去除广告，只保留课表相关功�
 
 本项目基于官方 WakeUp 课程表 APK 打补丁，去掉广告、账号、云同步等与课表无关的功能，保留本地课表管理、高校教务导入、提醒和桌面小组件。
 
+基于 6.8.0 的构建保留高校教务、本地 CSV 和官方统一文件导入。统一文件导入使用用户选取的文件访问官方解析服务。官方 6.8.0 移除了 HTML 和旧备份文件的直接导入入口。
+
 每个版本的具体改动见 [Releases](https://github.com/Lorikein12138/wakeup-noads/releases) 中的「更新内容」。
 
 本项目由社区独立维护，与 WakeUp 原应用开发者及运营方没有隶属或合作关系。
@@ -51,14 +53,14 @@ WakeUp 课程表的非官方精简版：去除广告，只保留课表相关功�
 
 | 文件 | 路径 |
 |---|---|
-| 官方 WakeUp 课程表 6.7.6 APK | `baseline/wakeup-v6.7.6.apk` |
+| 官方 WakeUp 课程表 6.8.0 APK | `baseline/wakeup-v6.8.0.apk` |
 | Apktool 3.0.3 | `tools/apktool-3.0.3/apktool_3.0.3.jar` |
 | Apktool 框架文件 | `tools/_cache/apktool/1.apk` |
 
 框架文件由 Apktool 首次解包时自动生成：
 
 ```powershell
-java -jar tools/apktool-3.0.3/apktool_3.0.3.jar d -s -p tools/_cache/apktool -o <临时目录> baseline/wakeup-v6.7.6.apk
+java -jar tools/apktool-3.0.3/apktool_3.0.3.jar d -s -p tools/_cache/apktool -o <临时目录> baseline/wakeup-v6.8.0.apk
 ```
 
 Android Build Tools 35.0.0 会在首次构建时由脚本从 Google 官方地址下载到 `tools/` 下，并按锁定的 SHA-256 校验。

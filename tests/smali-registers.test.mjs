@@ -10,8 +10,8 @@ const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const specDirectory = path.resolve('patches/slim-v1');
 const splashPath = 'smali_classes6/com/suda/yzune/wakeupschedule/SplashActivity.smali';
 const netPath = 'smali_classes3/com/baidu/homework/common/net/OooOo00.smali';
-const rc4Path = 'smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/oOO00O.smali';
-const encryptNetPath = 'smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/EncryptNet.smali';
+const rc4Path = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/oo000o.smali';
+const encryptNetPath = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali';
 
 async function loadOperations() {
   const spec = JSON.parse(await readFile(path.join(specDirectory, 'patch-spec.json'), 'utf8'));
@@ -80,7 +80,7 @@ test('the checker rejects the cold-start integer log-tag mutation at the SplashA
   await applyPatchSpec({ root, specPath });
   const findings = await introducedErrors(root, [splashPath]);
   assert.equal(findings.length, 1);
-  assert.match(findings[0], /public final o00ooo\(\)V/);
+  assert.match(findings[0], /public final o0OO00O\(\)V/);
   assert.ok(findings[0].includes('v3 is int, expected reference Ljava/lang/String;'), findings[0]);
   assert.ok(findings[0].includes('invoke-static {v3, v0}'), findings[0]);
 });
@@ -110,8 +110,8 @@ test('the checker rejects throwing the key flag instead of a caught exception', 
 
 test('the checker rejects a key check that overwrites the register holding the pool monitor', async (t) => {
   const findings = await mutantErrors(t, 'T28-E47-OooO0O0-reject-invalid-key', rc4Path,
-    'iget-object v0, v1, Lcom/suda/yzune/wakeupschedule/aaa/utils/oOO00O;->OooO0O0:Ljava/lang/String;\n    invoke-static {v0}',
-    'iget-object v2, v1, Lcom/suda/yzune/wakeupschedule/aaa/utils/oOO00O;->OooO0O0:Ljava/lang/String;\n    invoke-static {v2}');
+    'iget-object v0, v1, Lcom/suda/yzune/wakeupschedule/networking/oo000o;->OooO0O0:Ljava/lang/String;\n    invoke-static {v0}',
+    'iget-object v2, v1, Lcom/suda/yzune/wakeupschedule/networking/oo000o;->OooO0O0:Ljava/lang/String;\n    invoke-static {v2}');
   assert.ok(findings.some((finding) => /monitor-exit v2 no longer holds the locked object: monitor-exit v2/.test(finding)), findings.join('\n'));
 });
 

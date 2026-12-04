@@ -1,15 +1,15 @@
-package com.suda.yzune.wakeupschedule.aaa.model;
+package com.suda.yzune.wakeupschedule.scheduleimport.data.dto;
 
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
 public final class ScriptEnpluginBean {
-    public static final class OooO00o {
+    public static final class Input {
         private final String type;
         private final String name;
 
-        public OooO00o(String type, String name) {
+        public Input(String type, String name) {
             this.type = type;
             this.name = name;
         }

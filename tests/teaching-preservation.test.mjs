@@ -267,6 +267,11 @@ test('Smali readers resolve reassigned package suffixes and reject mismatches an
 
 async function assertSchoolTreeUnchanged() {
   const dependency = JSON.parse(await readFile(dependencyPath, 'utf8'));
+  const patch = JSON.parse(await readFile(specPath, 'utf8'));
+  const identity = JSON.parse(await readFile('patches/slim-v1/package-identity-spec.json', 'utf8'));
+  const exactOperations = new Set(dependency.allowedOperationIds);
+  const changed = new Set([...patch.operations, ...identity.operations]
+    .filter((operation) => exactOperations.has(operation.id)).map((operation) => operation.relativePath));
   const schoolRoot = dependency.teachingDependencies.schoolClientRoot;
   const baselineClasses = await smaliClassIndex(baselineRoot, schoolRoot);
   const candidateClasses = await smaliClassIndex(candidateRoot, schoolRoot);
@@ -275,7 +280,8 @@ async function assertSchoolTreeUnchanged() {
   for (const [descriptor, relative] of baselineClasses) {
     const baselineText = await readFile(path.join(baselineRoot, relative), 'utf8');
     const candidateText = await readSmaliClass(candidateRoot, candidateClasses.get(descriptor), descriptor);
-    assert.equal(normalize(candidateText), normalize(baselineText), `${relative} preserves executable content`);
+    // The roundtrip test below compares each changed class with the exact reviewed operations.
+    if (!changed.has(relative)) assert.equal(normalize(candidateText), normalize(baselineText), `${relative} preserves executable content`);
     const inventory = parseSmaliInventory(baselineText);
     assert.ok(inventory.classDescriptor, `${relative} declares a class`);
     entries.push({ path: relative, classDescriptor: inventory.classDescriptor, methods: inventory.methods });
@@ -313,12 +319,14 @@ test('dependency ledger points at real full descriptors and enumerates school ca
     crypto.nativeBaseutil.loader,
     crypto.nativeBaseutil.initializeMethod,
     crypto.nativeBaseutil.readyMethod,
+    crypto.nativeBaseutil.keyReader,
     crypto.nativeBaseutil.nativeHelper,
     crypto.cacheInvalidation.adapter,
   ]) {
     assert.ok(protectedPaths.has(reference.path), `${reference.path} is in the protected inventory`);
   }
-  for (const reference of [crypto.versionCodeSeed.reader, crypto.versionCodeSeed.rc4Adapter, crypto.nativeBaseutil.loader, crypto.nativeBaseutil.initializeMethod]) {
+  for (const reference of [crypto.versionCodeSeed.reader, crypto.versionCodeSeed.rc4Adapter, crypto.nativeBaseutil.loader,
+    crypto.nativeBaseutil.initializeMethod, crypto.nativeBaseutil.keyReader]) {
     const body = await readSmaliMethod(baselineRoot, reference.path, reference.classDescriptor, reference.methodDescriptor);
     for (const target of reference.requiredInvokeTargets ?? []) {
       assert.ok(body.includes(target), `${reference.methodDescriptor} baseline edge ${target}`);
@@ -328,7 +336,7 @@ test('dependency ledger points at real full descriptors and enumerates school ca
     await readSmaliMethod(baselineRoot, crypto.nativeBaseutil.nativeHelper.path, crypto.nativeBaseutil.nativeHelper.classDescriptor, signature);
   }
   for (const descriptor of dependency.teachingDependencies.schoolClientClasses) {
-    assert.ok(descriptor.startsWith('Lcom/suda/yzune/wakeupschedule/schedule_import/'), `${descriptor} is fully qualified`);
+    assert.ok(descriptor.startsWith('Lcom/suda/yzune/wakeupschedule/scheduleimport/'), `${descriptor} is fully qualified`);
   }
   assert.equal(new Set(dependency.teachingDependencies.schoolClientClasses).size, dependency.teachingDependencies.schoolClientClasses.length,
     'school class descriptors are unique');
@@ -343,6 +351,11 @@ test('dependency ledger points at real full descriptors and enumerates school ca
   assert.ok(schoolClasses.every(Boolean));
   assert.deepEqual([...schoolClasses].sort(), [...dependency.teachingDependencies.schoolClientClasses].sort(),
     'the ledger class list comes from actual .class declarations');
+  for (const asset of dependency.teachingDependencies.assets) {
+    const content = await readFile(path.join(baselineRoot, asset.path));
+    assert.equal(content.length, asset.size, asset.path);
+    assert.equal(sha256(content), asset.sha256, asset.path);
+  }
 
   const inventory = dependency.baselineMethodInventory;
   assert.equal(dependency.normalizationVersion, 2, 'method inventory declares the strict shared normalizer version');
@@ -377,29 +390,27 @@ test('dependency ledger points at real full descriptors and enumerates school ca
 test('candidate keeps every school implementation, Cookie/session and public parameter method intact', async () => {
   assert.ok(candidateRoot, 'pass -DecodedRoot with the fresh built candidate for the preservation suite');
   const dependency = JSON.parse(await readFile(dependencyPath, 'utf8'));
-  const encryptNetPath = 'smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/EncryptNet.smali';
-  const encryptNetClass = 'Lcom/suda/yzune/wakeupschedule/aaa/utils/EncryptNet;';
+  const encryptNetPath = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali';
+  const encryptNetClass = 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;';
   assertPrivateInvokeAbi(await readSmaliClass(candidateRoot, encryptNetPath, encryptNetClass), {
     classDescriptor: encryptNetClass,
-    targetMethodDescriptor: 'OooO0oV(Lo000oo0/OooO0o;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
+    targetMethodDescriptor: 'OooO0oV(Lo000oo00/OooO0OO;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
     callers: [
-      { methodDescriptor: 'public final OooO0o(Lo000oo0/OooO0o;Lkotlin/jvm/functions/Function1;)V' },
-      { methodDescriptor: 'public static final OooOO0O(Landroid/content/Context;Lo000oo0/OooO0o;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V' },
-      { methodDescriptor: 'public final OooOOO0(Landroid/content/Context;Lo000oo0/OooO0o;Lo0oo0ooo/o0O0o00O;)Ljava/lang/Object;' },
+      { methodDescriptor: 'public final OooO0oo(Lo000oo00/OooO0OO;Lkotlin/jvm/functions/Function1;)V' },
+      { methodDescriptor: 'public static final OooOOO0(Landroid/content/Context;Lo000oo00/OooO0OO;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V' },
+      { methodDescriptor: 'public final OooOOo0(Landroid/content/Context;Lo000oo00/OooO0OO;LoO0OOoO0/OooOo00;)Ljava/lang/Object;' },
     ],
   }, encryptNetPath);
   const schoolFiles = await assertSchoolTreeUnchanged();
+  for (const asset of dependency.teachingDependencies.assets) {
+    const candidateAsset = await readFile(path.join(candidateRoot, asset.path));
+    assert.equal(sha256(candidateAsset), asset.sha256, `${asset.path} remains byte-for-byte unchanged`);
+  }
   const protectedMethods = [
-    ['smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/o00O0000.smali', 'Lcom/suda/yzune/wakeupschedule/aaa/utils/o00O0000;', 'public static OooO0OO()Ljava/lang/String;'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/o00O0000.smali', 'Lcom/suda/yzune/wakeupschedule/aaa/utils/o00O0000;', 'public static OooO0oO()Lcom/suda/yzune/wakeupschedule/aaa/v1/UserInfo;'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/o00O0000.smali', 'Lcom/suda/yzune/wakeupschedule/aaa/utils/o00O0000;', 'public static OooOO0()Z'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/aaa/utils/o00O0000.smali', 'Lcom/suda/yzune/wakeupschedule/aaa/utils/o00O0000;', 'public static OooO0o()Ljava/lang/String;'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/aaa/base/OooO00o.smali', 'Lcom/suda/yzune/wakeupschedule/aaa/base/OooO00o;', 'public OooOOOo(Ljava/lang/reflect/Type;Ljava/util/List;)V'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/aaa/base/Config.smali', 'Lcom/suda/yzune/wakeupschedule/aaa/base/Config;', 'public static OooO0Oo()Ljava/util/Map;'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/login_school/OooO00o.smali', 'Lcom/suda/yzune/wakeupschedule/schedule_import/login_school/OooO00o;', 'public loadForRequest(Lokhttp3/HttpUrl;)Ljava/util/List;'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/login_school/OooO00o.smali', 'Lcom/suda/yzune/wakeupschedule/schedule_import/login_school/OooO00o;', 'public saveFromResponse(Lokhttp3/HttpUrl;Ljava/util/List;)V'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/login_school/hust/MobileHub.smali', 'Lcom/suda/yzune/wakeupschedule/schedule_import/login_school/hust/MobileHub;', 'public static final synthetic access$getCookieStore$p(Lcom/suda/yzune/wakeupschedule/schedule_import/login_school/hust/MobileHub;)Ljava/util/HashMap;'],
-    ['smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/login_school/jlu/UIMS.smali', 'Lcom/suda/yzune/wakeupschedule/schedule_import/login_school/jlu/UIMS;', 'public final getVPNSCookie(Lo0oo0ooo/o0O0o00O;)Ljava/lang/Object;'],
+    ...['public static OooO0Oo()Ljava/lang/String;', 'public static OooO()Lcom/suda/yzune/wakeupschedule/login/api/UserInfo;', 'public static OooOO0()Z', 'public static OooO0oo()Ljava/lang/String;']
+      .map((signature) => ['smali_classes6/o0OoO0oo.7/o0000Ooo.smali', 'Lo0OoO0oo/o0000Ooo;', signature]),
+    ...['public OooOOOo(Ljava/lang/reflect/Type;Ljava/util/List;)V', 'public static OooOo0O()Ljava/util/Map;']
+      .map((signature) => ['smali_classes6/com/suda/yzune/wakeupschedule/networking/OooOOO0.smali', 'Lcom/suda/yzune/wakeupschedule/networking/OooOOO0;', signature]),
   ];
   const methodHashes = [];
   for (const [relative, descriptor, signature] of protectedMethods) {
@@ -744,6 +755,7 @@ test('candidate keeps every school implementation, Cookie/session and public par
   const baseutilLoader = await candidateMethodEvidence(crypto.nativeBaseutil.loader);
   const baseutilInitialize = await candidateMethodEvidence(crypto.nativeBaseutil.initializeMethod);
   const baseutilReady = await candidateMethodEvidence(crypto.nativeBaseutil.readyMethod);
+  const baseutilKeyReader = await candidateMethodEvidence(crypto.nativeBaseutil.keyReader);
   for (const target of crypto.nativeBaseutil.loader.requiredInvokeTargets) {
     assert.ok(baseutilLoader.body.includes(target), `candidate native loader keeps ${target}`);
   }
@@ -752,6 +764,9 @@ test('candidate keeps every school implementation, Cookie/session and public par
   }
   for (const field of crypto.nativeBaseutil.readyMethod.requiredFields ?? []) {
     assert.ok(baseutilReady.body.includes(field), `candidate baseutil readiness method reads ${field}`);
+  }
+  for (const target of crypto.nativeBaseutil.keyReader.requiredInvokeTargets) {
+    assert.ok(baseutilKeyReader.body.includes(target), `candidate seed key accessor keeps ${target}`);
   }
   const nativeHelperMethods = [];
   for (const signature of crypto.nativeBaseutil.nativeHelper.nativeMethods) {
@@ -872,19 +887,75 @@ test('candidate keeps every school implementation, Cookie/session and public par
   }
 });
 
-test('candidate preserves the complete official DEX 8 and installs referenced runtime methods in DEX 9', async (t) => {
+test('candidate preserves official DEX class sets and installs runtime methods in a separate final DEX', async (t) => {
   assert.ok(candidateRoot, 'pass the fresh built candidate for the DEX audit');
   const dependency = JSON.parse(await readFile(dependencyPath, 'utf8'));
   const spec = JSON.parse(await readFile(specPath, 'utf8'));
   const identity = JSON.parse(await readFile('patches/slim-v1/package-identity-spec.json', 'utf8'));
-  // apktool suffixes case-colliding package directories (.1, .2, ...) in thread order, so classes pair by descriptor.
-  const officialClasses = await smaliClassIndex(baselineRoot, 'smali_classes8');
-  const candidateClasses = await smaliClassIndex(candidateRoot, 'smali_classes8');
-  assert.deepEqual([...candidateClasses.keys()].sort(), [...officialClasses.keys()].sort(), 'the original eighth DEX class set is preserved');
-  const root = await mkdtemp(path.join(mutationRoot, 'dex8-expected-'));
+  const lock = JSON.parse(await readFile(lockPath, 'utf8'));
+  const dexEntries = async (root) => (await readdir(root, { withFileTypes: true }))
+    .filter((entry) => /^smali(?:_classes[0-9]+)?$/i.test(entry.name))
+    .map((entry) => {
+      assert.ok(entry.isDirectory(), `${entry.name} in ${root} is a real directory`);
+      return entry.name;
+    })
+    .sort();
+  const officialEntries = await dexEntries(baselineRoot);
+  assert.ok(officialEntries.length, 'the baseline has at least one DEX');
+  const officialRoots = Array.from({ length: officialEntries.length }, (_, index) => index === 0 ? 'smali' : `smali_classes${index + 1}`);
+  assert.deepEqual(officialEntries, [...officialRoots].sort(), 'official DEX roots are contiguous');
+  const runtimeDex = `smali_classes${officialRoots.length + 1}`;
+  assert.deepEqual(await dexEntries(candidateRoot), [...officialRoots, runtimeDex].sort(), 'candidate adds exactly one final DEX');
+  const runtimeClasses = await smaliClassIndex(candidateRoot, runtimeDex);
+  assert.ok(runtimeClasses.size, 'runtime DEX contains class declarations');
+  for (const descriptor of runtimeClasses.keys()) {
+    assert.ok(descriptor.startsWith('Lcom/suda/yzune/wakeupschedule/slim/'), `${descriptor} belongs to the runtime package`);
+  }
+  const finalOfficialDex = officialRoots.at(-1);
+  // Apktool suffixes case-colliding paths in thread order, so compare classes by declared descriptor.
+  const originalSets = new Map();
+  const seenOfficial = new Set();
+  for (const dex of officialRoots) {
+    const originalClasses = await smaliClassIndex(baselineRoot, dex);
+    for (const descriptor of originalClasses.keys()) {
+      assert.ok(!seenOfficial.has(descriptor), `${descriptor} was unique in the APK`);
+      seenOfficial.add(descriptor);
+    }
+    originalSets.set(dex, originalClasses);
+  }
+  const expectedSets = new Map([...originalSets].map(([dex, classes]) => [dex, new Map(classes)]));
+  const relocated = new Set();
+  for (const relocation of lock.dexRelocations ?? []) {
+    const { classDescriptor, sourceDex, targetDex, sourceSha256 } = relocation;
+    const originalPath = originalSets.get(sourceDex)?.get(classDescriptor);
+    assert.ok(originalPath && expectedSets.has(targetDex) && sourceDex !== targetDex, `${classDescriptor} has reviewed official DEX roots`);
+    assert.ok(!relocated.has(classDescriptor) && !expectedSets.get(targetDex).has(classDescriptor));
+    assert.equal(await fileSha256(path.join(baselineRoot, originalPath)), sourceSha256, `${classDescriptor} is the unchanged reviewed class`);
+    assert.ok(![...spec.operations, ...identity.operations].some(({ relativePath }) => relativePath === originalPath), `${classDescriptor} is untouched by operations`);
+    expectedSets.get(sourceDex).delete(classDescriptor);
+    expectedSets.get(targetDex).set(classDescriptor, originalPath);
+    relocated.add(classDescriptor);
+  }
+  let officialClasses;
+  let candidateClasses;
+  for (const dex of officialRoots) {
+    officialClasses = expectedSets.get(dex);
+    candidateClasses = await smaliClassIndex(candidateRoot, dex);
+    assert.deepEqual([...candidateClasses.keys()].sort(), [...officialClasses.keys()].sort(), `${dex} preserves the official class set`);
+    for (const descriptor of runtimeClasses.keys()) {
+      assert.ok(!officialClasses.has(descriptor), `${descriptor} does not collide with ${dex}`);
+    }
+    for (const descriptor of relocated) {
+      if (!officialClasses.has(descriptor)) continue;
+      const original = await readFile(path.join(baselineRoot, officialClasses.get(descriptor)), 'utf8');
+      const copied = await readSmaliClass(candidateRoot, candidateClasses.get(descriptor), descriptor);
+      assert.equal(normalizeSmaliClass(copied), normalizeSmaliClass(original), `${descriptor} preserves its full class when relocated`);
+    }
+  }
+  const root = await mkdtemp(path.join(mutationRoot, 'final-dex-expected-'));
   assert.ok(root.startsWith(mutationRoot + path.sep));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const operations = [...spec.operations, ...identity.operations].filter((operation) => operation.relativePath.startsWith('smali_classes8/'));
+  const operations = [...spec.operations, ...identity.operations].filter((operation) => operation.relativePath.startsWith(`${finalOfficialDex}/`));
   const modified = new Set(operations.map((operation) => operation.relativePath));
   for (const relative of modified) {
     await mkdir(path.dirname(path.join(root, relative)), { recursive: true });
@@ -900,8 +971,13 @@ test('candidate preserves the complete official DEX 8 and installs referenced ru
     const candidateText = await readSmaliClass(candidateRoot, candidateClasses.get(descriptor), descriptor);
     assert.equal(normalizeSmaliClass(candidateText), normalizeSmaliClass(expected), `${relative} equals official plus approved operations`);
   }
-  for (const reference of [dependency.cryptoLifecycle.versionCodeSeed.runtimeCheck, dependency.cryptoLifecycle.cacheInvalidation.implementation]) {
-    assert.ok(reference.path.startsWith('smali_classes9/'), 'runtime references use the fixed ninth DEX');
+  const fileRuntime = 'com/suda/yzune/wakeupschedule/slim/FileImportFlow';
+  const fileMethods = ['public static declared-synchronized select(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V',
+    'public static declared-synchronized consume(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;)Z',
+    'public static declared-synchronized verifyTransport(Ljava/lang/Object;Ljava/lang/String;)Z'];
+  for (const reference of [dependency.cryptoLifecycle.versionCodeSeed.runtimeCheck, dependency.cryptoLifecycle.cacheInvalidation.implementation,
+    ...fileMethods.map((methodDescriptor) => ({ path: runtimeDex + '/' + fileRuntime + '.smali', classDescriptor: 'L' + fileRuntime + ';', methodDescriptor }))]) {
+    assert.equal(runtimeClasses.get(reference.classDescriptor), reference.path, 'protected runtime method belongs to the final DEX');
     await readSmaliMethod(candidateRoot, reference.path, reference.classDescriptor, reference.methodDescriptor);
   }
 });
@@ -909,42 +985,42 @@ test('candidate preserves the complete official DEX 8 and installs referenced ru
 test('preservation guards detect JS bridge, parser, Cookie and permission widening mutations', async () => {
   const actualBridge = await readSmaliMethod(
     baselineRoot,
-    'smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/v2/ParserFragment$configWebView$8.smali',
-    'Lcom/suda/yzune/wakeupschedule/schedule_import/v2/ParserFragment$configWebView$8;',
+    'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$configWebView$8.smali',
+    'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$configWebView$8;',
     'public onAction(Landroid/app/Activity;Lorg/json/JSONObject;Lcom/baidu/homework/common/ui/widget/HybridWebView$OooOo;)V',
   );
   const actualParser = await readSmaliMethod(
     baselineRoot,
-    'smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/ImportViewModel$loginTsinghua$2.smali',
-    'Lcom/suda/yzune/wakeupschedule/schedule_import/ImportViewModel$loginTsinghua$2;',
-    'public final invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;',
+    'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
+    'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity;',
+    'public onCreate(Landroid/os/Bundle;)V',
   );
   const actualCookie = await readSmaliMethod(
     baselineRoot,
-    'smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/login_school/OooO00o.smali',
-    'Lcom/suda/yzune/wakeupschedule/schedule_import/login_school/OooO00o;',
-    'public loadForRequest(Lokhttp3/HttpUrl;)Ljava/util/List;',
+    'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1.smali',
+    'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1;',
+    'public onDestroyView()V',
   );
   const actualPolicy = await readFile('runtime/src/com/suda/yzune/wakeupschedule/slim/SlimNetworkPolicy.java', 'utf8');
   const policyStart = actualPolicy.indexOf('public static boolean allowsStatic(');
   const policyEnd = actualPolicy.indexOf('\n    }', policyStart);
   const allowsStatic = actualPolicy.slice(policyStart, policyEnd + '\n    }'.length);
-  const bridgeActionLine = actualBridge.split('\n').find((line) => /EncryptNet;->OooOO0O\(/.test(line));
-  const parserHttpLine = actualParser.split('\n').find((line) => /Lorg\/jsoup\/Connection;->execute\(/.test(line));
-  const cookieLookupLine = actualCookie.split('\n').find((line) => /ConcurrentHashMap;->get\(/.test(line));
+  const bridgeActionLine = actualBridge.split('\n').find((line) => /EncryptNet;->OooOOO0\(/.test(line));
+  const parserHttpLine = actualParser.split('\n').find((line) => /ScheduleImportFragmentV1\$OooO00o;->OooO0O0\(/.test(line));
+  const cookieLookupLine = actualCookie.split('\n').find((line) => /CookieManager;->removeAllCookies\(/.test(line));
   assert.ok(bridgeActionLine, 'fixture has an actual JS bridge callback edge');
-  assert.ok(parserHttpLine, 'fixture has an actual Tsinghua Jsoup exchange edge');
-  assert.ok(cookieLookupLine, 'fixture has the actual school Cookie lookup edge');
-  assert.ok(smaliInvokeEdges(actualBridge).some(({ target }) => target.includes('EncryptNet;->OooOO0O(')),
+  assert.ok(parserHttpLine, 'fixture has the actual V1 dispatch edge');
+  assert.ok(cookieLookupLine, 'fixture has the actual school Cookie teardown edge');
+  assert.ok(smaliInvokeEdges(actualBridge).some(({ target }) => target.includes('EncryptNet;->OooOOO0(')),
     'the restricted fixture extracts the real encrypted bridge dispatch edge');
   const baselineBridgeInventory = parseSmaliInventory(actualBridge).methods[0];
   const bridgeMutation = actualBridge.replace(bridgeActionLine, '    nop');
   const bridgeMutationInventory = parseSmaliInventory(bridgeMutation).methods[0];
   const bridgeEdgeDelta = diffInvokeEdges(baselineBridgeInventory.invokeEdges, bridgeMutationInventory.invokeEdges);
-  assert.ok(bridgeEdgeDelta.removed.some(({ target }) => target.includes('EncryptNet;->OooOO0O(')),
+  assert.ok(bridgeEdgeDelta.removed.some(({ target }) => target.includes('EncryptNet;->OooOOO0(')),
     'an omitted route edge is reported with its original full target');
-  assert.ok(smaliInvokeEdges(actualParser).some(({ target }) => target.includes('Connection;->execute(')),
-    'the restricted fixture extracts the real parser HTTP edge');
+  assert.ok(smaliInvokeEdges(actualParser).some(({ target }) => target.includes('ScheduleImportFragmentV1$OooO00o;->OooO0O0(')),
+    'the restricted fixture extracts the real V1 parser dispatch edge');
   const mutations = [
     ['JS bridge action', actualBridge.replace(bridgeActionLine, '    nop')],
     ['parser dispatch', actualParser.replace(parserHttpLine, '    nop')],
@@ -970,16 +1046,16 @@ test('T30 exact method and native hash checks identify loader, initialization, a
   const cases = [
     {
       id: 'native-loader-removed',
-      relative: 'smali_classes7/o0o000O/oo000o.smali',
-      classDescriptor: 'Lo0o000O/oo000o;',
+      relative: 'smali_classes6/o0oOOooo.18/o0O0OOO0.smali',
+      classDescriptor: 'Lo0oOOooo/o0O0OOO0;',
       descriptor: 'static constructor <clinit>()V',
       edge: 'Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V',
       mutate: (method) => method.replace('invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V', 'nop'),
     },
     {
       id: 'nativeSetToken-edge-removed',
-      relative: 'smali_classes7/o0o000O/oo000o.smali',
-      classDescriptor: 'Lo0o000O/oo000o;',
+      relative: 'smali_classes6/o0oOOooo.18/o0O0OOO0.smali',
+      classDescriptor: 'Lo0oOOooo/o0O0OOO0;',
       descriptor: 'public static declared-synchronized OooO0o()Z',
       edge: 'NativeHelper;->nativeSetToken(',
       mutate: (method) => method.replace(/    invoke-static \{v0, v2, v3, v4\}, Lcom\/zuoyebang\/baseutil\/NativeHelper;->nativeSetToken\([^\r\n]+/, '    const/4 v0, 0x0'),
@@ -988,16 +1064,16 @@ test('T30 exact method and native hash checks identify loader, initialization, a
       id: 'sync-bootstrap-overall-return',
       relative: 'smali_classes3/com/baidu/homework/common/net/OooOo00.smali',
       classDescriptor: 'Lcom/baidu/homework/common/net/OooOo00;',
-      descriptor: 'public static Oooo0oo(Lo000oo0/OooO0o;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
-      edge: 'Lo000o0o0/OooO;->OooO00o(',
+      descriptor: 'public static Oooo0oo(Lo000oo00/OooO0OO;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
+      edge: 'Lo000o0Oo/OooOO0;->OooO00o(',
       mutate: (method) => `${method.split('\n', 1)[0]}\n    .locals 1\n    const/4 v0, 0x0\n    return-object v0\n.end method\n`,
     },
     {
       id: 'parser-route-rerouted',
-      relative: 'smali_classes6/com/suda/yzune/wakeupschedule/schedule_import/LoginWebActivity.smali',
-      classDescriptor: 'Lcom/suda/yzune/wakeupschedule/schedule_import/LoginWebActivity;',
-      descriptor: 'public final o0OoOo0(Landroid/os/Bundle;)Ljava/lang/Boolean;',
-      mutate: (method) => method.replace('const-string/jumbo v1, "ziyan"', 'const-string/jumbo v1, "unknown"'),
+      relative: 'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
+      classDescriptor: 'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity;',
+      descriptor: 'public final o0ooOOo(Landroid/os/Bundle;)Ljava/lang/Boolean;',
+      mutate: (method) => method.replace(/const-string(?:\/jumbo)? (v\d+), "ziyan"/, 'const-string $1, "unknown"'),
     },
   ];
   for (const mutation of cases) {

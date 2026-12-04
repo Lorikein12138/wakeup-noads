@@ -7,20 +7,20 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 
 const decoded = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const cache = path.resolve('tools/_cache/slim-v1-review/fixtures/round-3');
-const getterPath = 'smali_classes6/com/suda/yzune/wakeupschedule/BaseApplication$OooO00o.smali';
-const settingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/settings/SettingsActivity.smali';
-const adapterPath = 'smali_classes6/com/suda/yzune/wakeupschedule/settings/o00O000o.smali';
-const providerPath = 'smali_classes6/o0OoOO00.1/Oooo0.smali';
-const blankProviderPath = 'smali_classes6/o0OoOO00.1/oo000o.smali';
-const basePath = 'smali_classes6/com/suda/yzune/wakeupschedule/base_view/OooOO0.smali';
-const scheduleSettingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/schedule_settings/ScheduleSettingsFragment.smali';
-const getterClass = 'Lcom/suda/yzune/wakeupschedule/BaseApplication$OooO00o;';
-const settingsClass = 'Lcom/suda/yzune/wakeupschedule/settings/SettingsActivity;';
-const adapterClass = 'Lcom/suda/yzune/wakeupschedule/settings/o00O000o;';
-const blankProviderBindDescriptor = 'public OooOO0O(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V';
-const baseClass = 'Lcom/suda/yzune/wakeupschedule/base_view/OooOO0;';
-const bindDescriptor = 'public o0ooOO0(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V';
-const providerBindDescriptor = 'public OooOO0O(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V';
+const getterPath = 'smali_classes6/com/suda/yzune/wakeupschedule/launch/BaseApplication$OooO00o.smali';
+const settingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali';
+const adapterPath = 'smali_classes6/o0OOoo0O.4/OooOo.smali';
+const providerPath = 'smali_classes6/o0OOoo.2/OooOo.smali';
+const blankProviderPath = 'smali_classes6/o0OOoo.2/o00Oo0.smali';
+const basePath = 'smali_classes6/o0o00o.1/o00Oo0.smali';
+const scheduleSettingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/schedulesettings/pages/main/ScheduleSettingsMainFragment.smali';
+const getterClass = 'Lcom/suda/yzune/wakeupschedule/launch/BaseApplication$OooO00o;';
+const settingsClass = 'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;';
+const adapterClass = 'Lo0OOoo0O/OooOo;';
+const blankProviderBindDescriptor = 'public OooOO0O(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V';
+const baseClass = 'Lo0o00o/o00Oo0;';
+const bindDescriptor = 'public o0ooOO0(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V';
+const providerBindDescriptor = 'public OooOO0O(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V';
 const tagId = 0x7f130021;
 const versionTitleId = 0x7f130021;
 
@@ -43,7 +43,7 @@ async function patchedFixture(t) {
   assert.equal(operations.length, 8, 'the four version-display, two T32 style, and two T34 settings operations are present');
   const specPath = path.join(root, 'fixture-spec.json');
   await writeFile(specPath, JSON.stringify({ schemaVersion: 1, applicationId: 'io.github.wakeupnoads', operations }));
-  const result = await applyPatchSpec({ root, specPath, releaseName: 'wakeup-noads-v6.7.6-r1' });
+  const result = await applyPatchSpec({ root, specPath, releaseName: 'wakeup-noads-v6.8.0-r1' });
   assert.equal(result.operations.length, 8);
   return root;
 }
@@ -135,42 +135,42 @@ function createProviderHolder({ density = 1, innerOrientation = 0, padding = [0,
     orientation: 1,
     layoutParams: { width: -1, height: -2, margins: { start: margin, end: margin, top: 0, bottom: 0 }, gravity: -1, layoutParamsClass: 'frame' },
     background: 'baseline-' + theme + '-' + group,
-    divider: { id: 0x7f0900b4, marker: 'provider-divider' },
+    divider: { id: 0x7f0900b1, marker: 'provider-divider' },
     eventState: { clickListener: 'ordinary-listener', longClickListener: 'ordinary-long-listener', clickable: true, longClickable: true, enabled: true },
     minimumHeight: 0,
     padding: [0, 0, 0, 0]
   };
   const context = { resources: { displayMetrics: { density } } };
   const inner = {
-    id: 0x7f0900a2, kind: 'linear', context, orientation: innerOrientation,
+    id: 0x7f09009f, kind: 'linear', context, orientation: innerOrientation,
     layoutParams: { width: -1, height: Math.trunc(64 * density), weight: 0, margins: { start: 0, end: 0, top: 0, bottom: 0 }, gravity: -1, layoutParamsClass: 'compat' },
     minimumHeight: 0, padding: [...padding], tags: new Map()
   };
   const title = {
-    id: 0x7f0900b7, kind: 'text', context, text: '', textSize: 16, typeface: 'default-bold-' + theme,
+    id: 0x7f0900b4, kind: 'text', context, text: '', textSize: 16, typeface: 'default-bold-' + theme,
     textColor: 'theme-title-' + theme, gravity: 16,
     layoutParams: { width: 0, height: -2, weight: 1, margins: { start: margin, end: margin, top: 0, bottom: 0 }, gravity: -1, layoutParamsClass: 'compat' },
     minLines: 1, maxLines: 1, maxWidth: 2147483647, ellipsize: null
   };
   const value = {
-    id: 0x7f0900d9, kind: 'text', context, text: '', textSize: 14, typeface: 'default-' + theme,
+    id: 0x7f0900d6, kind: 'text', context, text: '', textSize: 14, typeface: 'default-' + theme,
     textColor: 'theme-value-' + theme, gravity: 16,
     layoutParams: { width: -2, height: -2, weight: 0, margins: { start: margin, end: margin, top: 0, bottom: 0 }, gravity: -1, layoutParamsClass: 'compat' },
     minLines: 1, maxLines: 1, maxWidth: Math.trunc(200 * density), ellipsize: null
   };
   const description = {
-    id: 0x7f0900b8, kind: 'text', context, text: '', visibility: 0,
+    id: 0x7f0900b5, kind: 'text', context, text: '', visibility: 0,
     layoutParams: { width: -2, height: -2, margins: { start: margin, end: margin, top: 0, bottom: 0 }, gravity: -1, layoutParamsClass: 'compat' }
   };
-  const holder = { itemView: outer, views: new Map([[0x7f0900a2, inner], [0x7f0900b7, title], [0x7f0900b8, description], [0x7f0900d9, value]]), lookupCount: 0 };
+  const holder = { itemView: outer, views: new Map([[0x7f09009f, inner], [0x7f0900b4, title], [0x7f0900b5, description], [0x7f0900d6, value]]), lookupCount: 0 };
   outer.children = [inner, outer.divider];
   return holder;
 }
 
 function viewStyle(holder) {
-  const inner = holder.views.get(0x7f0900a2);
-  const title = holder.views.get(0x7f0900b7);
-  const value = holder.views.get(0x7f0900d9);
+  const inner = holder.views.get(0x7f09009f);
+  const title = holder.views.get(0x7f0900b4);
+  const value = holder.views.get(0x7f0900d6);
   return {
     outer: { orientation: holder.itemView.orientation, layoutParams: lpCopy(holder.itemView.layoutParams), background: holder.itemView.background, divider: holder.itemView.divider, eventState: { ...holder.itemView.eventState } },
     inner: { orientation: inner.orientation, layoutParams: lpCopy(inner.layoutParams), minimumHeight: inner.minimumHeight, padding: [...inner.padding] },
@@ -184,7 +184,7 @@ function makeItem({ type = 1, titleId = 0x7f130020, title = 'Ordinary', value = 
 }
 
 function isBlankSettingPlaceholder(item) {
-  return item?.type === 4 && item.titleId === 0x7f13041c && String(item.value ?? '').trim().length === 0;
+  return item?.type === 4 && item.titleId === 0x7f13043c && String(item.value ?? '').trim().length === 0;
 }
 
 function methodDescriptorFor(methodName, source) {
@@ -207,8 +207,8 @@ function dispatchInvocation(sources, target, args, world) {
   const method = target.method;
   const owner = target.owner;
   if (owner === 'Lcom/meituan/robust/PatchProxy;' && method === 'proxy') return { isSupported: false, result: null };
-  if (owner === 'Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;' && method === 'OooO') return args[0].group === 'first';
-  if (owner === 'Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;' && method === 'OooOO0O') return args[0].group === 'last';
+  if (owner === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;' && method === 'OooO') return args[0].group === 'first';
+  if (owner === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;' && method === 'OooOO0O') return args[0].group === 'last';
   if (target.kind === 'invoke-super' && method === 'OooOo' && owner === 'Lcom/chad/library/adapter/base/BaseProviderMultiAdapter;') {
     if (args[2].type === 1) {
       return executeMethod(sources.provider, providerBindDescriptor, [{ provider: true }, args[1], args[2]], world);
@@ -230,7 +230,7 @@ function dispatchInvocation(sources, target, args, world) {
     }
     if (method === 'setText' && target.descriptor === '(II)Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;') {
       const view = holder.views.get(Number(args[1]));
-      if (view) view.text = view.id === 0x7f0900b7 ? holder.currentItem.title : String(args[2]);
+      if (view) view.text = view.id === 0x7f0900b4 ? holder.currentItem.title : String(args[2]);
       return holder;
     }
     if (method === 'setText' && target.descriptor === '(ILjava/lang/CharSequence;)Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;') {
@@ -239,28 +239,28 @@ function dispatchInvocation(sources, target, args, world) {
       return holder;
     }
     if (method === 'setGone') {
-      const view = Number(args[1]) === 0x7f0900b4 ? holder.itemView.divider : holder.views.get(Number(args[1]));
+      const view = Number(args[1]) === 0x7f0900b1 ? holder.itemView.divider : holder.views.get(Number(args[1]));
       if (view) view.visibility = args[2] ? 8 : 0;
       return holder;
     }
   }
-  if (owner === 'Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;') {
+  if (owner === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;') {
     const item = args[0];
-    if (method === 'OooO0oO') return item.type;
-    if (method === 'OooO0Oo') return item.titleId;
+    if (method === 'OooO0oo') return item.type;
+    if (method === 'OooO0o') return item.titleId;
     if (method === 'OooO0O0') return item.visible;
-    if (method === 'OooOOoo') return item.value;
-    if (method === 'OooO0oo') return item.group === 'first' || item.group === 'single';
-    if (method === 'OooOO0O') return item.group === 'last' || item.group === 'single';
+    if (method === 'OooOoO0') return item.value;
+    if (method === 'OooOOO0') return item.group === 'first' || item.group === 'single';
+    if (method === 'OooOOO') return item.group === 'last' || item.group === 'single';
   }
-  if (owner === 'Lcom/suda/yzune/wakeupschedule/settings/items/OooOOO;') {
+  if (owner === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooOOO0;') {
     const item = args[0];
-    if (method === 'OooOOoo') return item.value;
-    if (method === 'OooOo0') return item.titleId;
-    if (method === 'OooOoO0') return item.richText ?? false;
+    if (method === 'OooOoO0') return item.value;
+    if (method === 'OooOoO') return item.titleId;
+    if (method === 'OooOoOO') return item.richText ?? false;
   }
   if (owner === 'Ljava/lang/CharSequence;' && method === 'length') return String(args[0] ?? '').length;
-  if (owner === 'Lcom/suda/yzune/wakeupschedule/settings/items/OooO0o;' && method === 'OooOOoo') return args[0].value;
+  if (owner === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO0o;' && method === 'OooOoO0') return args[0].value;
   if (method === '<init>' && owner === 'Landroidx/appcompat/widget/LinearLayoutCompat$LayoutParams;') {
     const source = args[1];
     Object.assign(args[0], {
@@ -294,7 +294,7 @@ function dispatchInvocation(sources, target, args, world) {
     args[0].states.push({ state: [...args[1]], drawable: args[2] });
     return undefined;
   }
-  if (owner === 'Lkotlin/text/o00000OO;' && method === 'isBlank') return String(args[0] ?? '').trim().length === 0;
+  if (['Lkotlin/text/o00000O;', 'Lkotlin/text/o00000OO;'].includes(owner) && method === 'isBlank') return String(args[0] ?? '').trim().length === 0;
   if (owner === 'Landroidx/appcompat/widget/LinearLayoutCompat;' && method === 'getOrientation') return args[0].orientation;
   if (owner === 'Landroidx/appcompat/widget/LinearLayoutCompat;' && method === 'setOrientation') {
     args[0].orientation = Number(args[1]);
@@ -448,7 +448,7 @@ function executeMethod(source, descriptor, args, world) {
         const object = read(objectRegister);
         const isCompat = className === 'Landroidx/appcompat/widget/LinearLayoutCompat$LayoutParams;' && object?.layoutParamsClass === 'compat';
         const isAndroidLinear = className === 'Landroid/widget/LinearLayout$LayoutParams;' && object?.layoutParamsClass === 'android';
-        const isBlankRow = className === 'Lcom/suda/yzune/wakeupschedule/settings/items/OooOOO;' && object?.settingSubtype === 'blank-setting-row';
+        const isBlankRow = className === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooOOO0;' && object?.settingSubtype === 'blank-setting-row';
         write(dest, Boolean(isCompat || isAndroidLinear || isBlankRow));
       } else if (op === 'if-eqz' || op === 'if-nez') {
         const [value, label] = commaParts;
@@ -550,7 +550,7 @@ function executeInsetsCallback(source, descriptor, args) {
     if (target.owner === 'Landroidx/core/view/WindowInsetsCompat;' && target.method === 'getInsets') {
       return values[0][values[1] === 1 ? 'systemBars' : 'ime'];
     }
-    if (target.owner === baseClass && target.method === 'o0OoOo0') return values[0].list;
+    if (target.owner === baseClass && target.method === 'o0ooOOo') return values[0].list;
     if (target.owner === 'Landroidx/recyclerview/widget/RecyclerView;' && target.method === 'setClipToPadding') {
       values[0].clipToPadding = Boolean(values[1]);
       values[0].clipCalls.push(Boolean(values[1]));
@@ -642,7 +642,7 @@ function assertProviderFixture(providerSource) {
   const create = methodBlock(providerSource, 'public OooO0o0(Landroid/view/ViewGroup;I)Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;');
   const bindMethod = methodBlock(providerSource, providerBindDescriptor);
   assert.match(type, /const\/4 v0, 0x1/);
-  assert.match(create, /0x7f0900a2[\s\S]*?0x7f0900b7[\s\S]*?0x7f0900d9/);
+  assert.match(create, /0x7f09009f[\s\S]*?0x7f0900b4[\s\S]*?0x7f0900d6/);
   assert.match(create, /LinearLayoutCompat;->setOrientation\(I\)V/);
   assert.match(create, /const\/16 v\d+, 0x40[\s\S]*?float-to-int[\s\S]*?LayoutParams;-><init>\(II\)V/);
   assert.match(create, /setLines\(I\)V/);
@@ -656,8 +656,8 @@ function assertBlankProviderFixture(providerSource) {
   const create = methodBlock(providerSource, 'public OooO0o0(Landroid/view/ViewGroup;I)Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;');
   const bindMethod = methodBlock(providerSource, blankProviderBindDescriptor);
   assert.match(type, /const\/4 v0, 0x4/);
-  assert.match(create, /0x7f0900b7[\s\S]*?0x7f0900b8/);
-  assert.match(bindMethod, /OooOOoo\(\)Ljava\/lang\/String;[\s\S]*?CharSequence;->length\(\)I/);
+  assert.match(create, /0x7f0900b4[\s\S]*?0x7f0900b5/);
+  assert.match(bindMethod, /OooOoO0\(\)Ljava\/lang\/String;[\s\S]*?CharSequence;->length\(\)I/);
   assert.match(bindMethod, /const\/16 p2, 0x8[\s\S]*?setVisibility\(I\)V/);
   assert.match(bindMethod, /setVisibility\(I\)V[\s\S]*?return-void/);
 }
@@ -671,13 +671,13 @@ function assertT32Contract(adapterSource, providerSource) {
   const outerSetup = binder.indexOf('iget-object v0, v7, Landroidx/recyclerview/widget/RecyclerView$ViewHolder;->itemView', styleCall);
   assert.ok(visible >= 0 && visible < styleCall && styleCall < outerSetup, 'visible style helper runs before original outer/background logic');
   assert.match(binder, /if-nez v0, :cond_1[\s\S]*?iget-object v0, v7, Landroidx\/recyclerview\/widget\/RecyclerView\$ViewHolder;->itemView[\s\S]*?iput v2, v0, Landroid\/view\/ViewGroup\$LayoutParams;->height:I[\s\S]*?return-void/);
-  const styleMethod = methodBlock(adapterSource, 'private static slimApplyType1Style(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V');
-  assert.ok(styleMethod.indexOf('OooO0oO()I') < styleMethod.indexOf('BaseViewHolder;->getView(I)'), 'type is checked before child lookup');
-  assert.ok(styleMethod.indexOf('slimRestoreType1Style') < styleMethod.indexOf('OooO0Oo()I'), 'every visible type1 bind restores before checking the version title');
-  for (const id of ['0x7f0900a2', '0x7f0900b7', '0x7f0900d9']) assert.ok(styleMethod.includes(id));
+  const styleMethod = methodBlock(adapterSource, 'private static slimApplyType1Style(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V');
+  assert.ok(styleMethod.indexOf('OooO0oo()I') < styleMethod.indexOf('BaseViewHolder;->getView(I)'), 'type is checked before child lookup');
+  assert.ok(styleMethod.indexOf('slimRestoreType1Style') < styleMethod.indexOf('OooO0o()I'), 'every visible type1 bind restores before checking the version title');
+  for (const id of ['0x7f09009f', '0x7f0900b4', '0x7f0900d6']) assert.ok(styleMethod.includes(id));
   assert.match(adapterSource, /getTag\(I\)Ljava\/lang\/Object;/);
   assert.match(adapterSource, /setTag\(ILjava\/lang\/Object;\)V/);
-  const helperEnd = methodBlock(adapterSource, 'private static slimApplyType1Style(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V');
+  const helperEnd = methodBlock(adapterSource, 'private static slimApplyType1Style(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V');
   assert.doesNotMatch(helperEnd, /setOnClickListener\(Landroid\/view\/View\$OnClickListener;\)V|setClickable\(Z\)V|setLongClickable\(Z\)V|setEnabled\(Z\)V/);
   assert.doesNotMatch(helperEnd, /->setText\(|->setVisibility\(|->setBackground\(|itemView/);
   const versionStyle = methodBlock(adapterSource, 'private static slimApplyVersionStyle(Landroidx/appcompat/widget/LinearLayoutCompat;Landroid/widget/TextView;Landroid/widget/TextView;)V');
@@ -720,7 +720,7 @@ test('the version getter keeps PackageInfo reads and uses releaseName for both f
   assert.match(baseline, /getPackageInfo/);
   assert.match(patched, /getPackageInfo/);
   assert.match(patched, /PackageInfo;->versionName:Ljava\/lang\/String;/);
-  assert.equal((patched.match(/wakeup-noads-v6\.7\.6-r1/g) ?? []).length, 2);
+  assert.equal((patched.match(/wakeup-noads-v6\.8\.0-r1/g) ?? []).length, 2);
   assert.doesNotMatch(patched, /6\.5\.1/);
 });
 
@@ -729,10 +729,10 @@ test('four global and course setting titles remain bound to their public IDs and
   const publicXml = await readFile(path.join(decoded, 'res/values/public.xml'), 'utf8');
   const stringsXml = await readFile(path.join(decoded, 'res/values/strings.xml'), 'utf8');
   const titleCases = [
-    ['setting_schedule_name', 0x7f130454, '课表名称'],
-    ['setting_class_time', 0x7f13041e, '上课时间'],
-    ['setting_term_start_date', 0x7f130467, '开学时间'],
-    ['setting_week_start_day', 0x7f13046b, '每周起始日'],
+    ['setting_schedule_name', 0x7f130474, '课表名称'],
+    ['setting_class_time', 0x7f13043e, '上课时间'],
+    ['setting_term_start_date', 0x7f130487, '开学时间'],
+    ['setting_week_start_day', 0x7f13048b, '每周起始日'],
   ];
   for (const [name, id, title] of titleCases) {
     assert.match(publicXml, new RegExp(`<public type="string" name="${name}" id="0x${id.toString(16)}"`));
@@ -740,30 +740,30 @@ test('four global and course setting titles remain bound to their public IDs and
     const holder = createInitialItem(1.25, 0, [1, 2, 3, 4], 'light', 'middle');
     const value = `synthetic current value for ${name}`;
     await bind(root, holder, makeItem({ titleId: id, title, value }));
-    assert.equal(holder.views.get(0x7f0900b7).text, title);
-    assert.equal(holder.views.get(0x7f0900d9).text, value);
+    assert.equal(holder.views.get(0x7f0900b4).text, title);
+    assert.equal(holder.views.get(0x7f0900d6).text, value);
   }
   const actionCases = [
-    ['setting_notify', 0x7f130442, '上课提醒'],
-    ['setting_current_schedule', 0x7f130427, '设置当前课表'],
-    ['setting_clear_webview_cache', 0x7f130421, '清除内置浏览器缓存'],
+    ['setting_notify', 0x7f130462, '上课提醒'],
+    ['setting_current_schedule', 0x7f130447, '设置当前课表'],
+    ['setting_clear_webview_cache', 0x7f130441, '清除内置浏览器缓存'],
   ];
   for (const [name, id, title] of actionCases) {
     assert.match(publicXml, new RegExp(`<public type="string" name="${name}" id="0x${id.toString(16)}"`));
     assert.match(stringsXml, new RegExp(`<string name="${name}">${title}</string>`));
     const holder = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'middle');
     await bind(root, holder, makeItem({ titleId: id, title, value: '' }));
-    assert.equal(holder.views.get(0x7f0900b7).text, title, `${name} retains its title when its value is empty`);
+    assert.equal(holder.views.get(0x7f0900b4).text, title, `${name} retains its title when its value is empty`);
     assert.equal(holder.itemView.visibility ?? 0, 0, `${name} remains visible`);
   }
 });
 
 test('global settings appends a read-only current-version item that calls the shared getter', async (t) => {
   const root = await patchedFixture(t);
-  const list = await readSmaliMethod(root, settingsPath, settingsClass, 'private final oo0o0Oo(Ljava/util/List;)V');
-  const click = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o0OO00O(Lcom/suda/yzune/wakeupschedule/settings/items/OooO0o;I)V');
+  const list = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o00000o0(Ljava/util/List;)V');
+  const click = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o00000Oo(Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO0o;I)V');
   assert.equal((list.match(/0x7f130021/g) ?? []).length, 1);
-  assert.match(list, /settings\/items\/OooO0o;-><init>\(ILjava\/lang\/String;Ljava\/util\/List;\)V/);
+  assert.match(list, /components\/settingitem\/items\/OooO0o;-><init>\(ILjava\/lang\/String;Ljava\/util\/List;\)V/);
   assert.match(list, /BaseApplication\$OooO00o;->OooO\(\)Ljava\/lang\/String;/);
   // The section must be added to the caller's list (p1), not to whatever object the register held in an older baseline.
   const listRegister = /move-object\/from16 (v\d+), p1\b/.exec(list)?.[1] ?? 'p1';
@@ -775,8 +775,8 @@ test('global settings appends a read-only current-version item that calls the sh
 });
 
 test('the existing long-press handler consumes ordinary version items without starting an action', async () => {
-  const handler = await readSmaliMethod(decoded, settingsPath, settingsClass, 'public static final o0Oo0oo(Lcom/suda/yzune/wakeupschedule/settings/SettingsActivity;Lcom/chad/library/adapter/base/BaseQuickAdapter;Landroid/view/View;I)Z');
-  assert.match(handler, /instance-of p2, p1, Lcom\/suda\/yzune\/wakeupschedule\/settings\/items\/OooOOO;/);
+  const handler = await readSmaliMethod(decoded, settingsPath, settingsClass, 'public static final o00000OO(Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;Lcom/chad/library/adapter/base/BaseQuickAdapter;Landroid/view/View;I)Z');
+  assert.match(handler, /instance-of p2, p1, Lcom\/suda\/yzune\/wakeupschedule\/components\/settingitem\/items\/OooOOO0;/);
   assert.match(handler, /const\/4 p0, 0x1[\s\S]*?return p0/);
   assert.doesNotMatch(handler, /startActivity|RequestQueue|SharedPreferences;->edit/);
 });
@@ -792,15 +792,15 @@ test('actual visible E55 binding executes E54 text binding and helper, restoring
   const result = await bind(root, holder, ordinary);
   assert.equal(result.world.styleApplied, true);
   assert.deepEqual(viewStyle(holder), baseline);
-  assert.equal(holder.views.get(0x7f0900b7).text, 'Ordinary row');
-  assert.equal(holder.views.get(0x7f0900d9).text, 'old value');
+  assert.equal(holder.views.get(0x7f0900b4).text, 'Ordinary row');
+  assert.equal(holder.views.get(0x7f0900d6).text, 'old value');
   assert.deepEqual(holder.itemView.eventState, baseline.outer.eventState);
   assert.equal(holder.itemView.orientation, 1);
 
-  await bind(root, holder, makeItem({ titleId: versionTitleId, title: 'Current version', value: 'wakeup-noads-v6.7.6-r1' }));
-  const inner = holder.views.get(0x7f0900a2);
-  const title = holder.views.get(0x7f0900b7);
-  const value = holder.views.get(0x7f0900d9);
+  await bind(root, holder, makeItem({ titleId: versionTitleId, title: 'Current version', value: 'wakeup-noads-v6.8.0-r1' }));
+  const inner = holder.views.get(0x7f09009f);
+  const title = holder.views.get(0x7f0900b4);
+  const value = holder.views.get(0x7f0900d6);
   const snapshot = inner.tags.get(tagId);
   assert.ok(Array.isArray(snapshot));
   assert.equal(snapshot.length, 17);
@@ -829,7 +829,7 @@ test('actual visible E55 binding executes E54 text binding and helper, restoring
   assert.equal(holder.itemView.divider.marker, 'provider-divider');
   assert.deepEqual(holder.itemView.eventState, baseline.outer.eventState);
   assert.equal(title.text, 'Current version');
-  assert.equal(value.text, 'wakeup-noads-v6.7.6-r1');
+  assert.equal(value.text, 'wakeup-noads-v6.8.0-r1');
 
   const savedInnerParams = lpCopy(snapshot[1]);
   await bind(root, holder, makeItem({ titleId: versionTitleId, title: 'Current version', value: 'second version text' }));
@@ -853,7 +853,7 @@ test('two holders, first/middle/last groups, hidden recycling, and non-type1 row
   const baseB = viewStyle(holderB);
   await bind(root, holderA, makeItem({ titleId: versionTitleId, value: 'version A', group: 'first' }));
   await bind(root, holderB, makeItem({ titleId: versionTitleId, value: 'version B', group: 'last' }));
-  assert.notEqual(holderA.views.get(0x7f0900a2).tags.get(tagId), holderB.views.get(0x7f0900a2).tags.get(tagId));
+  assert.notEqual(holderA.views.get(0x7f09009f).tags.get(tagId), holderB.views.get(0x7f09009f).tags.get(tagId));
   assert.equal(holderA.itemView.orientation, 1);
   assert.equal(holderB.itemView.orientation, 1);
   await bind(root, holderA, makeItem({ title: 'middle ordinary', group: 'middle' }));
@@ -864,10 +864,10 @@ test('two holders, first/middle/last groups, hidden recycling, and non-type1 row
   const hiddenHolder = createInitialItem(2, 0, [0, 0, 0, 0], 'light', 'middle');
   const hiddenBaseline = viewStyle(hiddenHolder);
   await bind(root, hiddenHolder, makeItem({ titleId: versionTitleId, value: 'version before hidden' }));
-  const versionPadding = [...hiddenHolder.views.get(0x7f0900a2).padding];
+  const versionPadding = [...hiddenHolder.views.get(0x7f09009f).padding];
   await bind(root, hiddenHolder, makeItem({ title: 'hidden ordinary', visible: false }));
   assert.equal(hiddenHolder.itemView.layoutParams.height, 0);
-  assert.deepEqual(hiddenHolder.views.get(0x7f0900a2).padding, versionPadding);
+  assert.deepEqual(hiddenHolder.views.get(0x7f09009f).padding, versionPadding);
   await bind(root, hiddenHolder, makeItem({ title: 'visible ordinary', visible: true }));
   assert.deepEqual(viewStyle(hiddenHolder), hiddenBaseline);
 
@@ -889,15 +889,15 @@ test('type1 restore copies real LinearLayout weight/gravity, preserves margins, 
   const root = await patchedFixture(t);
   for (const layoutParamsClass of ['compat', 'android']) {
     const holder = createInitialItem(1.3, 0, [2, 4, 6, 8], 'dark', 'middle');
-    const title = holder.views.get(0x7f0900b7);
-    const value = holder.views.get(0x7f0900d9);
+    const title = holder.views.get(0x7f0900b4);
+    const value = holder.views.get(0x7f0900d6);
     title.layoutParams = { ...title.layoutParams, layoutParamsClass, weight: 2.75, gravity: 17, margins: { start: 11, end: 13, top: 5, bottom: 7 } };
     value.layoutParams = { ...value.layoutParams, layoutParamsClass, weight: 0.5, gravity: 80, margins: { start: 17, end: 19, top: 3, bottom: 9 } };
     const expected = viewStyle(holder);
     expected.title.layoutParams.layoutParamsClass = 'compat';
     expected.value.layoutParams.layoutParamsClass = 'compat';
     await bind(root, holder, makeItem({ titleId: versionTitleId, title: 'Version', value: 'release' }));
-    const snapshot = holder.views.get(0x7f0900a2).tags.get(tagId);
+    const snapshot = holder.views.get(0x7f09009f).tags.get(tagId);
     assert.notEqual(snapshot[7], title.layoutParams, 'title snapshot owns a separate LayoutParams object');
     assert.notEqual(snapshot[12], value.layoutParams, 'value snapshot owns a separate LayoutParams object');
     await bind(root, holder, makeItem({ title: 'ordinary row', value: 'ordinary value' }));
@@ -905,19 +905,19 @@ test('type1 restore copies real LinearLayout weight/gravity, preserves margins, 
   }
 
   const marginOnly = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'middle');
-  marginOnly.views.get(0x7f0900b7).layoutParams = { width: 0, height: -2, margins: { start: 23, end: 29, top: 2, bottom: 3 }, layoutParamsClass: 'margin' };
+  marginOnly.views.get(0x7f0900b4).layoutParams = { width: 0, height: -2, margins: { start: 23, end: 29, top: 2, bottom: 3 }, layoutParamsClass: 'margin' };
   await bind(root, marginOnly, makeItem({ titleId: versionTitleId, value: 'release' }));
   await bind(root, marginOnly, makeItem({ title: 'ordinary' }));
-  assert.equal(marginOnly.views.get(0x7f0900b7).layoutParams.weight, 0, 'MarginLayoutParams gets the constructor default weight');
-  assert.equal(marginOnly.views.get(0x7f0900b7).layoutParams.gravity, -1, 'MarginLayoutParams gets the constructor default gravity');
-  assert.deepEqual(marginOnly.views.get(0x7f0900b7).layoutParams.margins, { start: 23, end: 29, top: 2, bottom: 3 });
+  assert.equal(marginOnly.views.get(0x7f0900b4).layoutParams.weight, 0, 'MarginLayoutParams gets the constructor default weight');
+  assert.equal(marginOnly.views.get(0x7f0900b4).layoutParams.gravity, -1, 'MarginLayoutParams gets the constructor default gravity');
+  assert.deepEqual(marginOnly.views.get(0x7f0900b4).layoutParams.margins, { start: 23, end: 29, top: 2, bottom: 3 });
 });
 
 test('actual settings adapter collapses blank rows and restores recycled visible rows', async (t) => {
   const root = await patchedFixture(t);
   const source = await readFile(path.join(root, adapterPath), 'utf8');
   const binder = methodBlock(source, bindDescriptor);
-  const prepareCall = '->slimPrepareSettingRow(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V';
+  const prepareCall = '->slimPrepareSettingRow(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V';
   const prepareCalls = [...binder.matchAll(/->slimPrepareSettingRow\(/g)].map((match) => match.index);
   assert.equal(prepareCalls.length, 2);
   const originalBind = binder.indexOf('invoke-super/range {p0 .. p2}, Lcom/chad/library/adapter/base/BaseProviderMultiAdapter;->OooOo');
@@ -926,42 +926,42 @@ test('actual settings adapter collapses blank rows and restores recycled visible
     'the first blank-row decision runs after the original provider bind restores its row');
   assert.ok(restoredHeight >= 0 && prepareCalls[1] > restoredHeight,
     'the second blank-row decision runs after the visible-row height is restored');
-  const helper = methodBlock(source, 'private static slimPrepareSettingRow(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/settings/items/OooO00o;)V');
+  const helper = methodBlock(source, 'private static slimPrepareSettingRow(Lcom/chad/library/adapter/base/viewholder/BaseViewHolder;Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO00o;)V');
   assert.match(helper, /OooO0O0\(\)Z[\s\S]*?if-nez v1, :slim_setting_check_blank/);
-  assert.match(helper, /OooO0oO\(\)I[\s\S]*?const\/4 v2, 0x4[\s\S]*?setting_blank|const v2, 0x7f13041c/);
+  assert.match(helper, /OooO0oo\(\)I[\s\S]*?const\/4 v2, 0x4[\s\S]*?setting_blank|const v2, 0x7f13043c/);
   assert.match(helper, /getLayoutParams\(\)Landroid\/view\/ViewGroup\$LayoutParams;[\s\S]*?const\/4 v2, 0x0[\s\S]*?iput v2, v1, Landroid\/view\/ViewGroup\$LayoutParams;->height:I[\s\S]*?setVisibility\(I\)V/);
   assert.match(helper, /const\/4 v2, -0x2[\s\S]*?setLayoutParams\(Landroid\/view\/ViewGroup\$LayoutParams;\)V[\s\S]*?setVisibility\(I\)V/);
 
   const blank = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'middle');
-  const blankBind = await bind(root, blank, makeItem({ type: 4, titleId: 0x7f13041c, title: 'setting_blank', value: '  \t\n' }));
+  const blankBind = await bind(root, blank, makeItem({ type: 4, titleId: 0x7f13043c, title: 'setting_blank', value: '  \t\n' }));
   assert.equal(blankBind.output, undefined, 'the production adapter completes the type4 blank-provider branch');
   assert.equal(blank.itemView.layoutParams.height, 0, JSON.stringify({ trace: blankBind.world.trace, output: blankBind.output, item: blankBind.world.currentItem }));
   assert.equal(blank.itemView.visibility, 8);
   assert.equal(blank.itemView.divider.visibility, 8, 'original divider hiding branch still runs');
-  assert.equal(blank.views.get(0x7f0900b7).text, 'setting_blank', 'the real type4 provider still supplies the original title');
-  assert.equal(blank.views.get(0x7f0900b8).visibility, 0, 'whitespace description reaches the real provider before the row is collapsed');
+  assert.equal(blank.views.get(0x7f0900b4).text, 'setting_blank', 'the real type4 provider still supplies the original title');
+  assert.equal(blank.views.get(0x7f0900b5).visibility, 0, 'whitespace description reaches the real provider before the row is collapsed');
 
   const secondBlank = createInitialItem(1, 0, [0, 0, 0, 0], 'dark', 'first');
-  await bind(root, secondBlank, makeItem({ type: 4, titleId: 0x7f13041c, title: 'setting_blank', value: '\t\n' }));
+  await bind(root, secondBlank, makeItem({ type: 4, titleId: 0x7f13043c, title: 'setting_blank', value: '\t\n' }));
   assert.equal(secondBlank.itemView.layoutParams.height, 0);
   assert.equal(secondBlank.itemView.visibility, 8);
   assert.equal(blank.itemView.layoutParams.height, 0, 'collapsing another holder does not mutate the first holder');
 
   const recycled = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'middle');
-  await bind(root, recycled, makeItem({ type: 4, titleId: 0x7f13041c, title: 'setting_blank', value: '' }));
-  await bind(root, recycled, makeItem({ type: 1, titleId: 0x7f130442, title: '上课提醒', value: '' }));
+  await bind(root, recycled, makeItem({ type: 4, titleId: 0x7f13043c, title: 'setting_blank', value: '' }));
+  await bind(root, recycled, makeItem({ type: 1, titleId: 0x7f130462, title: '上课提醒', value: '' }));
   assert.equal(recycled.itemView.layoutParams.height, -2);
   assert.equal(recycled.itemView.visibility, 0);
-  assert.equal(recycled.views.get(0x7f0900b7).text, '上课提醒');
+  assert.equal(recycled.views.get(0x7f0900b4).text, '上课提醒');
 
   const nonempty = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'middle');
   const nonemptyBind = await bind(root, nonempty,
-    makeItem({ type: 4, titleId: 0x7f13041c, title: 'setting_blank', value: 'section description', group: 'first' }),
+    makeItem({ type: 4, titleId: 0x7f13043c, title: 'setting_blank', value: 'section description', group: 'first' }),
     null, { completeVisibleBind: true });
   assert.equal(nonemptyBind.output, undefined, 'the production binder executes the nonempty-description row through return-void');
   assert.equal(nonempty.itemView.layoutParams.height, -2);
   assert.equal(nonempty.itemView.visibility, 0);
-  assert.equal(nonempty.views.get(0x7f0900b8).visibility, 0, 'nonempty type4 descriptions remain visible');
+  assert.equal(nonempty.views.get(0x7f0900b5).visibility, 0, 'nonempty type4 descriptions remain visible');
   assert.equal(nonempty.itemView.divider.visibility, 8, 'the completed visible-row path applies the production divider result');
   assert.equal(nonempty.itemView.background.type, 'StateListDrawable', 'the completed type4 path installs its production background');
   assert.deepEqual(nonempty.itemView.background.states[1].drawable.cornerRadii.map(asFloat), [12, 12, 12, 12, 0, 0, 0, 0],
@@ -969,7 +969,7 @@ test('actual settings adapter collapses blank rows and restores recycled visible
 
   const ordinaryVisible = createInitialItem(1, 0, [0, 0, 0, 0], 'dark', 'middle');
   const ordinaryBind = await bind(root, ordinaryVisible,
-    makeItem({ type: 1, titleId: 0x7f130442, title: '上课提醒', value: '', group: 'last' }),
+    makeItem({ type: 1, titleId: 0x7f130462, title: '上课提醒', value: '', group: 'last' }),
     null, { completeVisibleBind: true });
   assert.equal(ordinaryBind.output, undefined, 'ordinary visible production bind reaches method return');
   assert.equal(ordinaryVisible.itemView.visibility, 0);
@@ -980,35 +980,35 @@ test('actual settings adapter collapses blank rows and restores recycled visible
   assert.equal(ordinaryVisible.itemView.divider.visibility, 8);
 
   const originallyHidden = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'last');
-  await bind(root, originallyHidden, makeItem({ type: 1, titleId: 0x7f130442, title: '上课提醒', value: '', visible: false }));
+  await bind(root, originallyHidden, makeItem({ type: 1, titleId: 0x7f130462, title: '上课提醒', value: '', visible: false }));
   assert.equal(originallyHidden.itemView.layoutParams.height, 0);
   assert.equal(originallyHidden.itemView.visibility, 8);
-  await bind(root, originallyHidden, makeItem({ type: 1, titleId: 0x7f130442, title: '上课提醒', value: '', visible: true }));
+  await bind(root, originallyHidden, makeItem({ type: 1, titleId: 0x7f130462, title: '上课提醒', value: '', visible: true }));
   assert.equal(originallyHidden.itemView.layoutParams.height, -2);
   assert.equal(originallyHidden.itemView.visibility, 0);
-  assert.equal(originallyHidden.views.get(0x7f0900b7).text, '上课提醒');
+  assert.equal(originallyHidden.views.get(0x7f0900b4).text, '上课提醒');
 
   const feature = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'middle');
-  await bind(root, feature, makeItem({ type: 1, titleId: 0x7f130442, title: '上课提醒', value: '' }));
+  await bind(root, feature, makeItem({ type: 1, titleId: 0x7f130462, title: '上课提醒', value: '' }));
   assert.equal(feature.itemView.visibility, 0);
   assert.equal(feature.itemView.layoutParams.height, -2);
-  assert.equal(feature.views.get(0x7f0900b7).text, '上课提醒', 'a functional row with an empty value retains its title');
+  assert.equal(feature.views.get(0x7f0900b4).text, '上课提醒', 'a functional row with an empty value retains its title');
 
-  const courseClass = 'Lcom/suda/yzune/wakeupschedule/schedule_settings/ScheduleSettingsFragment;';
+  const courseClass = 'Lcom/suda/yzune/wakeupschedule/schedulesettings/pages/main/ScheduleSettingsMainFragment;';
   const courseBefore = await readSmaliMethod(decoded, scheduleSettingsPath, courseClass, 'private final o00o0O(Ljava/util/List;)V');
   const courseAfter = await readSmaliMethod(root, scheduleSettingsPath, courseClass, 'private final o00o0O(Ljava/util/List;)V');
-  assert.equal(courseAfter, courseBefore, 'course-setting entries remain byte-for-byte at the v6.7.6 baseline');
-  const settingsBefore = await readSmaliMethod(decoded, settingsPath, settingsClass, 'private final oo0o0Oo(Ljava/util/List;)V');
-  const settingsAfter = await readSmaliMethod(root, settingsPath, settingsClass, 'private final oo0o0Oo(Ljava/util/List;)V');
+  assert.equal(courseAfter, courseBefore, 'course-setting entries remain byte-for-byte at the v6.8.0 baseline');
+  const settingsBefore = await readSmaliMethod(decoded, settingsPath, settingsClass, 'private final o00000o0(Ljava/util/List;)V');
+  const settingsAfter = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o00000o0(Ljava/util/List;)V');
   const spec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const listOp = spec.operations.find((operation) => operation.id === 'T23-E38-current-version-row');
   assert.ok(listOp);
   assert.equal(settingsAfter.replace(listOp.replacement, listOp.expectedOriginal), settingsBefore,
     'the only global-list difference remains the current-version addition');
   const clickBefore = await readSmaliMethod(decoded, settingsPath, settingsClass,
-    'private final o0OO00O(Lcom/suda/yzune/wakeupschedule/settings/items/OooO0o;I)V');
+    'private final o00000Oo(Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO0o;I)V');
   const clickAfter = await readSmaliMethod(root, settingsPath, settingsClass,
-    'private final o0OO00O(Lcom/suda/yzune/wakeupschedule/settings/items/OooO0o;I)V');
+    'private final o00000Oo(Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO0o;I)V');
   const clickOp = spec.operations.find((operation) => operation.id === 'T23-E38-version-read-only');
   assert.ok(clickOp);
   assert.equal(clickAfter.replace(clickOp.replacement, clickOp.expectedOriginal), clickBefore,
@@ -1017,7 +1017,7 @@ test('actual settings adapter collapses blank rows and restores recycled visible
 
 test('insets callback dispatches only the true log mode and preserves the migrated ordinary branch', async (t) => {
   const root = await patchedFixture(t);
-  const descriptor = 'public static final Ooooooo(Lcom/suda/yzune/wakeupschedule/base_view/OooOO0;Landroid/view/View;Landroidx/core/view/WindowInsetsCompat;)Landroidx/core/view/WindowInsetsCompat;';
+  const descriptor = 'public static final o0ooOO0(Lo0o00o/o00Oo0;Landroid/view/View;Landroidx/core/view/WindowInsetsCompat;)Landroidx/core/view/WindowInsetsCompat;';
   const before = await readSmaliMethod(decoded, basePath, baseClass, descriptor);
   const after = await readSmaliMethod(root, basePath, baseClass, descriptor);
   const match = /instance-of (v\d+), p0, (L[^;]+;)/.exec(after);
@@ -1027,9 +1027,9 @@ test('insets callback dispatches only the true log mode and preserves the migrat
   const clipRegister = /invoke-virtual \{p0, (v\d+)\}, Landroidx\/recyclerview\/widget\/RecyclerView;->setClipToPadding\(Z\)V/.exec(after);
   assert.ok(clipRegister && clipRegister[1] === match[1], 'the captured instance-of register feeds the real clip call');
   const executeHostBranch = (className) => Number(className === match[2]);
-  const settingsClipValue = executeHostBranch('Lcom/suda/yzune/wakeupschedule/settings/SettingsActivity;');
+  const settingsClipValue = executeHostBranch('Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;');
   const otherHostClipValue = executeHostBranch('Lcom/suda/yzune/wakeupschedule/schedule/ScheduleActivity;');
-  assert.equal(match[2], 'Lcom/suda/yzune/wakeupschedule/settings/SettingsActivity;');
+  assert.equal(match[2], 'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;');
   assert.equal(settingsClipValue, 1, 'the parsed production instance-of sets true for SettingsActivity');
   assert.equal(otherHostClipValue, 0, 'the parsed production instance-of keeps other base hosts false');
   assert.match(after, /WindowInsetsCompat\$Type;->systemBars\(\)I[\s\S]*?WindowInsetsCompat\$Type;->ime\(\)I[\s\S]*?getInsets\(I\)Landroidx\/core\/graphics\/Insets;[\s\S]*?setPadding\(IIII\)V/);
@@ -1095,7 +1095,7 @@ test('design10 breakage mutants are rejected by the executed fixture and source 
   const providerSource = await readFile(path.join(root, providerPath), 'utf8');
 
   const noRestore = original.replace(
-    /    invoke-static\/range \{v1 \.\. v4\}, Lcom\/suda\/yzune\/wakeupschedule\/settings\/o00O000o;->slimRestoreType1Style[^\r\n]*\r?\n/,
+    /    invoke-static\/range \{v1 \.\. v4\}, Lo0OOoo0O\/OooOo;->slimRestoreType1Style[^\r\n]*\r?\n/,
     ''
   );
   await recycleMutationFails(root, noRestore, (holder, baseline) => assert.deepEqual(viewStyle(holder), baseline));
@@ -1120,7 +1120,7 @@ test('design10 breakage mutants are rejected by the executed fixture and source 
     const mutant = original.replace(/(\.method private static slimCopyType1Params\([\s\S]*?\.end method)/, (block) => block.replace(copyInstruction, ''));
     assert.notEqual(mutant, original, `the ${field} copy mutant changes the production helper`);
     const holder = createInitialItem(1.25, 0, [3, 5, 7, 9], 'dark', 'middle');
-    const title = holder.views.get(0x7f0900b7);
+    const title = holder.views.get(0x7f0900b4);
     title.layoutParams = { ...title.layoutParams, weight: 2.25, gravity: 17, margins: { start: 31, end: 37, top: 2, bottom: 4 } };
     const baselineStyle = viewStyle(holder);
     await bind(root, holder, makeItem({ titleId: versionTitleId, title: 'Current version', value: 'synthetic' }), mutant);
@@ -1130,16 +1130,16 @@ test('design10 breakage mutants are rejected by the executed fixture and source 
   }
 
   const titleNoWeightReset = original.replace(/    iput v2, v1, Landroidx\/appcompat\/widget\/LinearLayoutCompat\$LayoutParams;->weight:F\r?\n/, '');
-  await versionMutationFails(root, titleNoWeightReset, (holder) => assert.equal(holder.views.get(0x7f0900b7).layoutParams.weight, 0));
+  await versionMutationFails(root, titleNoWeightReset, (holder) => assert.equal(holder.views.get(0x7f0900b4).layoutParams.weight, 0));
 
   const valueNoMaxWidth = original.replace(/    invoke-virtual \{p2, v3\}, Landroid\/widget\/TextView;->setMaxWidth\(I\)V\r?\n/, '');
-  await versionMutationFails(root, valueNoMaxWidth, (holder) => assert.equal(holder.views.get(0x7f0900d9).maxWidth, 2147483647));
+  await versionMutationFails(root, valueNoMaxWidth, (holder) => assert.equal(holder.views.get(0x7f0900d6).maxWidth, 2147483647));
 
   const titleNoMultiline = original.replace(/    invoke-virtual \{p1, v3\}, Landroid\/widget\/TextView;->setMaxLines\(I\)V\r?\n/, '');
-  await versionMutationFails(root, titleNoMultiline, (holder) => assert.equal(holder.views.get(0x7f0900b7).maxLines, 2147483647));
+  await versionMutationFails(root, titleNoMultiline, (holder) => assert.equal(holder.views.get(0x7f0900b4).maxLines, 2147483647));
 
-  const wrongOuterDirection = original.replace(/(    invoke-static \{v7, v8\}, Lcom\/suda\/yzune\/wakeupschedule\/settings\/o00O000o;->slimApplyType1Style[^\r\n]*\r?\n)/, '$1    iget-object v0, v7, Landroidx/recyclerview/widget/RecyclerView$ViewHolder;->itemView:Landroid/view/View;\n    const/4 v1, 0x0\n    invoke-virtual {v0, v1}, Landroidx/appcompat/widget/LinearLayoutCompat;->setOrientation(I)V\n');
-  assert.notEqual(wrongOuterDirection, original, 'the outer-orientation mutant changes the actual 6.7.6 bind call');
+  const wrongOuterDirection = original.replace(/(    invoke-static \{v7, v8\}, Lo0OOoo0O\/OooOo;->slimApplyType1Style[^\r\n]*\r?\n)/, '$1    iget-object v0, v7, Landroidx/recyclerview/widget/RecyclerView$ViewHolder;->itemView:Landroid/view/View;\n    const/4 v1, 0x0\n    invoke-virtual {v0, v1}, Landroidx/appcompat/widget/LinearLayoutCompat;->setOrientation(I)V\n');
+  assert.notEqual(wrongOuterDirection, original, 'the outer-orientation mutant changes the actual 6.8.0 bind call');
   await versionMutationFails(root, wrongOuterDirection, (holder) => assert.equal(holder.itemView.orientation, 1));
 
   const binder = methodBlock(original, bindDescriptor);
@@ -1147,7 +1147,7 @@ test('design10 breakage mutants are rejected by the executed fixture and source 
   assert.equal((binder.match(/iput v2, v0, Landroid\/view\/ViewGroup\$LayoutParams;->height:I/g) ?? []).length, 1,
     'the production hidden-row branch has one zero-height write');
   const hiddenBinder = binder.replace(hiddenHeight, '    const/4 v2, -0x2\n' + hiddenHeight);
-  assert.notEqual(hiddenBinder, binder, 'the hidden-row mutant changes the actual 6.7.6 early return');
+  assert.notEqual(hiddenBinder, binder, 'the hidden-row mutant changes the actual 6.8.0 early return');
   const binderStart = original.indexOf('.method ' + bindDescriptor);
   const binderEnd = original.indexOf('.end method', binderStart) + '.end method'.length;
   assert.ok(binderStart >= 0 && binderEnd > binderStart, 'the raw provider method is present for the hidden-row mutant');
@@ -1168,8 +1168,8 @@ test('design10 breakage mutants are rejected by the executed fixture and source 
   assert.throws(() => assertT32Contract(eventMutant, providerSource), /clickable/i);
 
   const wrongDp = original.replace(/(\.method private static slimApplyVersionStyle[\s\S]*?const\/high16 v5, )0x42800000/, '$10x41800000');
-  assert.notEqual(wrongDp, original, 'the wrong-dp mutant changes the actual 6.7.6 minimum-height constant');
-  await versionMutationFails(root, wrongDp, (holder) => assert.equal(holder.views.get(0x7f0900a2).minimumHeight, Math.trunc(64 * 1.25)));
+  assert.notEqual(wrongDp, original, 'the wrong-dp mutant changes the actual 6.8.0 minimum-height constant');
+  await versionMutationFails(root, wrongDp, (holder) => assert.equal(holder.views.get(0x7f09009f).minimumHeight, Math.trunc(64 * 1.25)));
 });
 
 test('restricted Smali fixture rejects unsupported instructions and invokes', async (t) => {

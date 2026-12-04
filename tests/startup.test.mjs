@@ -7,36 +7,43 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
-const basePath = 'smali_classes6/com/suda/yzune/wakeupschedule/BaseApplication.smali';
+const basePath = 'smali_classes6/com/suda/yzune/wakeupschedule/launch/BaseApplication.smali';
 const splashPath = 'smali_classes6/com/suda/yzune/wakeupschedule/SplashActivity.smali';
-const channelPath = 'smali_classes6/o0OOooO.2/o000OO.smali';
-const baseClass = 'Lcom/suda/yzune/wakeupschedule/BaseApplication;';
+const channelPath = 'smali_classes6/o0OooOoo.10/oo0O.smali';
+const baseClass = 'Lcom/suda/yzune/wakeupschedule/launch/BaseApplication;';
 const splashClass = 'Lcom/suda/yzune/wakeupschedule/SplashActivity;';
-const channelClass = 'Lo0OOooO/o000OO;';
-const hotfixPath = 'smali_classes6/o0OOooO.2/o0000oo.smali';
-const hotfixClass = 'Lo0OOooO/o0000oo;';
+const channelClass = 'Lo0OooOoo/oo0O;';
+const hotfixPath = 'smali_classes6/o0OooOoo.10/o00OO00O.smali';
+const hotfixClass = 'Lo0OooOoo/o00OO00O;';
 const taskFiles = [
-  'smali_classes6/o0OO0o0O.1/OooOO0.smali',
-  'smali_classes6/o0OOooO.2/o000O000.smali',
-  'smali_classes6/o0OOooOo.3/o00oOoo.smali',
-  hotfixPath,
-  'smali_classes6/o0OOooO.2/o0000O0.smali',
-  channelPath,
-  'smali_classes6/o0OOooO.2/o00000O.smali',
-  'smali_classes6/o0OOooO.2/o000.smali',
-  'smali_classes6/o0OOooOO.2/o000OOo0.smali',
+  'smali_classes6/o0OoO0/o0OoOo0.smali',
+  'smali_classes6/o0OooOoo.10/o00OOO0O.smali',
+  'smali_classes6/o0OoO0/o00O0O.smali',
+  'smali_classes6/o0OooOoo.10/o00OO00O.smali',
+  'smali_classes6/o0OooOoo.10/o00OO0O0.smali',
+  'smali_classes6/o0OooOoo.10/oo0O.smali',
+  'smali_classes6/o0OooOoo.10/o00O0OO.smali',
+  'smali_classes6/o0OooOoo.10/o00OOO0.smali',
+  'smali_classes6/o0OoO000.1/OooOOOO.smali',
 ];
 const hotfixRemovedDescriptors = [
-  'Lo0OOooOo/o00O00O;',
-  'Lo0OOooOo/o00O00;',
-  'Lo0OOooO/o0000Ooo;',
+  'Lo0OoO0/o00Ooo;',
+  'Lo0OoO0/o00Oo0;',
+  'Lo0OooOoo/oo0oOO0;',
 ];
 const removedDescriptors = [
-  'Lo0OOooO/o0000;',
-  'Lo0OOooOo/o00O00O;', 'Lo0OOooOo/o00O00;',
-  'Lo0OOooO/o0000O;', 'Lo0OOooO/o0000O0O;', 'Lo0OOooOo/o00;',
-  'Lo0OOooO/o0000Ooo;', 'Lo0OOooOo/o00O0000;', 'Lo0OOooO/o0000O00;',
-  'Lo0OOooO/o00000O0;', 'Lo0OOooO/o0000OO0;', 'Lo0OOooOO/o000OO00;',
+  'Lo0OooOoo/o00O;',
+  'Lo0OoO0/o00Ooo;',
+  'Lo0OoO0/o00Oo0;',
+  'Lo0OooOoo/o00OO;',
+  'Lo0OooOoo/o00OO0OO;',
+  'Lo0OoO0/Oooo0;',
+  'Lo0OooOoo/oo0oOO0;',
+  'Lo0OoO0/o000oOoO;',
+  'Lo0OooOoo/o00OO000;',
+  'Lo0OooOoo/oo0o0O0;',
+  'Lo0OooOoo/o00OOO00;',
+  'Lo0OoO000/OooOOO;',
 ];
 
 async function assertNoRemovedTaskDependencies(root, descriptors) {
@@ -79,10 +86,10 @@ async function patchedFixture(t, { omitHotfixDependencyOperation = false } = {})
 test('E24 startup keeps local reminder and date initialization while cutting the two online initializers', async (t) => {
   const root = await patchedFixture(t);
   const base = await readSmaliMethod(root, basePath, baseClass, 'public OooOOOo()V');
-  assert.doesNotMatch(base, /aaa\/utils\/o00O;->OooO00o\(\)V/);
-  assert.doesNotMatch(base, /aaa\/utils\/o000oOoO;->OooO00o\(Landroid\/content\/Context;\)V/);
+  assert.doesNotMatch(base, /networking\/o0OOO0o;->OooO00o\(\)V/);
+  assert.doesNotMatch(base, /Lo0OOo0o\/OooOOO0;->OooO00o\(Landroid\/content\/Context;\)V/);
   assert.match(base, /registerReceiver\(Landroid\/content\/BroadcastReceiver;Landroid\/content\/IntentFilter;\)/);
-  assert.match(base, /CourseReminderManager;->OooOooO\(Landroid\/content\/Context;\)V/);
+  assert.match(base, /CourseReminderManager;->Oooo000\(Landroid\/content\/Context;\)V/);
   assert.match(base, /AppCompatDelegate;->setDefaultNightMode\(I\)V/);
 });
 
@@ -90,19 +97,19 @@ test('E02 startup keeps local initialization, WebView, and reminder tasks with n
   const root = await patchedFixture(t);
   const graph = await readSmaliMethod(root, basePath, baseClass, 'public final OooOo()V');
   const retained = [
-    'Lo0OOooOo/o0O0ooO;',
-    'Lo0OOooO/o000O000;',
-    'Lo0OOooOo/o00oOoo;',
-    'Lo0OOooO/o0000oo;',
-    'Lo0OOooO/o0000O0;',
-    'Lo0OOooO/o000OO;',
-    'Lo0OOooO/o00000O;',
-    'Lo0OOooO/o000;',
-    'Lo0OOooOO/o000OOo0;',
+    'Lo0OoO0/o0OoOo0;',
+    'Lo0OooOoo/o00OOO0O;',
+    'Lo0OoO0/o00O0O;',
+    'Lo0OooOoo/o00OO00O;',
+    'Lo0OooOoo/o00OO0O0;',
+    'Lo0OooOoo/oo0O;',
+    'Lo0OooOoo/o00O0OO;',
+    'Lo0OooOoo/o00OOO0;',
+    'Lo0OoO000/OooOOOO;',
   ];
   const registered = [...graph.matchAll(/new-instance\s+v\d+,\s*(L[^;]+;)/g)]
     .map((match) => match[1])
-    .filter((descriptor) => descriptor !== 'Lo0O0OoO0/OooOo00;');
+    .filter((descriptor) => descriptor !== 'Lo0O0OOO/OooO0O0;');
   assert.deepEqual(registered, retained, 'the task graph retains only the reviewed local and teaching prerequisites');
   for (const relative of taskFiles) {
     await stat(path.join(baseline, relative));
@@ -112,19 +119,19 @@ test('E02 startup keeps local initialization, WebView, and reminder tasks with n
     }
   }
   await assertNoRemovedTaskDependencies(root, removedDescriptors);
-  const hotfixDependencies = await readSmaliMethod(root, 'smali_classes6/o0OOooO.2/o0000oo.smali', 'Lo0OOooO/o0000oo;', 'public OooO00o()Ljava/util/List;');
-  assert.equal(hotfixDependencies.match(/const-class v2, Lo0OOooOo\/o0O0ooO;/g)?.length, 1);
+  const hotfixDependencies = await readSmaliMethod(root, 'smali_classes6/o0OooOoo.10/o00OO00O.smali', 'Lo0OooOoo/o00OO00O;', 'public OooO00o()Ljava/util/List;');
+  assert.equal(hotfixDependencies.match(/const-class v2, Lo0OoO0\/o0OoOo0;/g)?.length, 1);
   assert.equal(hotfixDependencies.match(/filled-new-array \{v2\}, \[Ljava\/lang\/Class;/g)?.length, 1);
   for (const descriptor of hotfixRemovedDescriptors) assert.equal(hotfixDependencies.includes(descriptor), false);
-  const originalRun = await readSmaliMethod(baseline, 'smali_classes6/o0OOooO.2/o0000oo.smali', 'Lo0OOooO/o0000oo;', 'public run()V');
-  const patchedRun = await readSmaliMethod(root, 'smali_classes6/o0OOooO.2/o0000oo.smali', 'Lo0OOooO/o0000oo;', 'public run()V');
-  assert.equal(patchedRun, originalRun, 'HotFix run() is unchanged from the 6.6.0 baseline');
+  const originalRun = await readSmaliMethod(baseline, 'smali_classes6/o0OooOoo.10/o00OO00O.smali', 'Lo0OooOoo/o00OO00O;', 'public run()V');
+  const patchedRun = await readSmaliMethod(root, 'smali_classes6/o0OooOoo.10/o00OO00O.smali', 'Lo0OooOoo/o00OO00O;', 'public run()V');
+  assert.equal(patchedRun, originalRun, 'HotFix run() is unchanged from the 6.8.0 baseline');
 });
 
 test('E02 rejects the retained HotFix task when the dependency-pruning operation is absent', async (t) => {
   const root = await patchedFixture(t, { omitHotfixDependencyOperation: true });
-  const hotfixPath = 'smali_classes6/o0OOooO.2/o0000oo.smali';
-  const original = await readSmaliMethod(baseline, hotfixPath, 'Lo0OOooO/o0000oo;', 'public OooO00o()Ljava/util/List;');
+  const hotfixPath = 'smali_classes6/o0OooOoo.10/o00OO00O.smali';
+  const original = await readSmaliMethod(baseline, hotfixPath, 'Lo0OooOoo/o00OO00O;', 'public OooO00o()Ljava/util/List;');
   for (const descriptor of hotfixRemovedDescriptors) {
     assert.ok(original.includes(descriptor), 'the raw HotFix input still contains ' + descriptor);
     await assert.rejects(assertNoRemovedTaskDependencies(root, [descriptor]), descriptor);
@@ -134,18 +141,18 @@ test('E02 rejects the retained HotFix task when the dependency-pruning operation
 test('E03 goes through the existing privacy and local main-page path while forwarding startup parameters', async (t) => {
   const root = await patchedFixture(t);
   const init = await readSmaliMethod(root, splashPath, splashClass, 'public final init()V');
-  const launch = await readSmaliMethod(root, splashPath, splashClass, 'public final o00ooo()V');
-  const jump = await readSmaliMethod(root, splashPath, splashClass, 'public final o00Ooo(Landroid/app/Activity;)V');
-  assert.match(init, /Lo0Oo00o0\/OooO0O0;->OooO00o\(\)V/);
-  assert.match(init, /OooOOO;->OooOo0o\(Landroid\/content\/Context;Lo000o0O\/OooOO0O;\)V/);
-  assert.match(init, /SplashActivity;->o00ooo\(\)V/);
+  const launch = await readSmaliMethod(root, splashPath, splashClass, 'public final o0OO00O()V');
+  const jump = await readSmaliMethod(root, splashPath, splashClass, 'public final o0OOO0o(Landroid/app/Activity;)V');
+  assert.match(init, /Lo0oOOO0o\/o0Oo0oo;->OooO00o\(\)V/);
+  assert.match(init, /Lo0OOOoo\/o00oO0o;->OooO0OO\(Landroid\/content\/Context;Lo000o0O0\/OooO0o;\)V/);
+  assert.match(init, /SplashActivity;->o0OO00O\(\)V/);
   assert.doesNotMatch(init, /fromPush|ADET_Norequest|reportAppFullLaunch|addTag/);
-  assert.doesNotMatch(launch, /aaa\/utils\/OooOOOO;->OooO0OO\(\)Z|SplashActivity\$OooO0OO;|fetchAD|reportAppFullLaunch/);
-  assert.match(launch, /SplashActivity;->o00Oo0\(\)V/);
+  assert.doesNotMatch(launch, /Lo0OOo000\/OooO0OO;->OooO0OO\(\)Z|SplashActivity\$OooO0OO;|fetchAD|reportAppFullLaunch/);
+  assert.match(launch, /SplashActivity;->o0ooOoO\(\)V/);
   for (const key of ['fromForm', 'EXTRA_REFRESH_SCHEDULE_SELECTED', 'EXTRA_SCHEDULE_SELECTED_IMPORT_ID', 'courseId', 'startNode', 'startTime', 'action']) {
     assert.ok(jump.includes(`"${key}"`), `startup parameter ${key} remains forwarded`);
   }
-  const baselineJump = await readSmaliMethod(baseline, splashPath, splashClass, 'public final o00Ooo(Landroid/app/Activity;)V');
+  const baselineJump = await readSmaliMethod(baseline, splashPath, splashClass, 'public final o0OOO0o(Landroid/app/Activity;)V');
   assert.equal(jump, baselineJump, 'the existing parameter forwarding path is unchanged');
 });
 

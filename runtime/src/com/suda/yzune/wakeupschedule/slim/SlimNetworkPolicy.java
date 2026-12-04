@@ -16,16 +16,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Narrow request permissions for the existing school and parser bridges. */
 public final class SlimNetworkPolicy {
-    public static final String SCHOOL_LIST_CLASS = "Lcom/suda/yzune/wakeupschedule/aaa/model/SchoolListBean$OooO00o;";
-    public static final String SCRIPT_PLUGIN_CLASS = "Lcom/suda/yzune/wakeupschedule/aaa/model/ScriptEnpluginBean$OooO00o;";
-    public static final String RAW_BRIDGE_CLASS = "Lo0o00O0O/OooOO0;";
-    public static final String HTTP_CURRENCY_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/aaa/v1/HttpCurrencyRequest$OooO00o;";
-    public static final String DX_HTTP_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/aaa/v1/HybridHttpCurrencyRequest$OooO00o;";
+    public static final String SCHOOL_LIST_CLASS = "Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/SchoolListBean$Input;";
+    public static final String SCRIPT_PLUGIN_CLASS = "Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/ScriptEnpluginBean$Input;";
+    public static final String RAW_BRIDGE_CLASS = "Lo0oOoO0/OooOo00;";
+    public static final String HTTP_CURRENCY_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/networking/data/dto/HttpCurrencyRequest$OooO00o;";
+    public static final String DX_HTTP_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/networking/data/dto/HybridHttpCurrencyRequest$OooO00o;";
     public static final String API_HOST = "api.wakeup.fun";
     public static final String SOURCE_V2 = "v2-parser-config-webview";
     public static final String SOURCE_DX = "dx-parser-on-action";
     public static final String SOURCE_SCHOOL_LIST = "school-list-teaching-route";
-    public static final String SOURCE_WEBVIEW = "legacy-parser-webview";
+    static final String SOURCE_FILE_IMPORT = "file-import-selection";
     public static final String ANTISPAM_URL = "https://api.wakeup.fun/pluto/app/antispam";
 
     private static final ReferenceQueue<Object> COLLECTED = new ReferenceQueue<Object>();
@@ -40,7 +40,8 @@ public final class SlimNetworkPolicy {
         "/share_schedule", "/share_schedulev2", "/share_schedule/getv2", "/user/", "/mine/",
         "/calendar", "/cloud", "/sync", "/auto_update", "/update/", "/banner", "/ad/",
         "/conf", "/skin", "/log", "/collect", "/holiday", "/ocr", "/feedback", "/push/",
-        "/hybrid/", "/pay/", "/vip/", "/account/", "/session/", "/aiparse/submit", "/feedback/"
+        "/hybrid/", "/pay/", "/vip/", "/account/", "/session/", "/feedback/",
+        "/wakeup/upload/file", "/wakeup/schedule/aiparse/"
     };
 
     private SlimNetworkPolicy() { }
@@ -57,8 +58,7 @@ public final class SlimNetworkPolicy {
             String type = parameters == null ? null : parameters.get("type");
             String name = parameters == null ? null : parameters.get("name");
             return ("index".equals(type) && "node-course-parser".equals(name))
-                || ("wakeup_schedule_inject_script".equals(type) && "wakeup_schedule".equals(name))
-                || ("index".equals(type) && "table-image-export".equals(name));
+                || ("wakeup_schedule_inject_script".equals(type) && "wakeup_schedule".equals(name));
         }
         return false;
     }
@@ -105,11 +105,9 @@ public final class SlimNetworkPolicy {
     ) {
         purgeCollected();
         if (input == null || owner == null || !ownerActive || !allowsStatic(classDescriptor, url, parameters)) return null;
-        if (!SOURCE_SCHOOL_LIST.equals(source) && !SOURCE_V2.equals(source) && !SOURCE_DX.equals(source)
-            && !SOURCE_WEBVIEW.equals(source)) return null;
+        if (!SOURCE_SCHOOL_LIST.equals(source) && !SOURCE_V2.equals(source) && !SOURCE_DX.equals(source)) return null;
         if (SCHOOL_LIST_CLASS.equals(classDescriptor) != SOURCE_SCHOOL_LIST.equals(source)) return null;
         if (SCRIPT_PLUGIN_CLASS.equals(classDescriptor) && SOURCE_SCHOOL_LIST.equals(source)) return null;
-        if (SOURCE_WEBVIEW.equals(source) && !SCRIPT_PLUGIN_CLASS.equals(classDescriptor)) return null;
         IdentityWeakReference key = new IdentityWeakReference(input, COLLECTED);
         if (DYNAMIC.containsKey(key)) return null;
         IdentityWeakReference ownerReference = new IdentityWeakReference(owner, COLLECTED);
@@ -126,7 +124,7 @@ public final class SlimNetworkPolicy {
         if (!SCHOOL_LIST_CLASS.equals(descriptor) && !SCRIPT_PLUGIN_CLASS.equals(descriptor)) return null;
         if (SCHOOL_LIST_CLASS.equals(descriptor) && !SOURCE_SCHOOL_LIST.equals(source)) return null;
         if (SCRIPT_PLUGIN_CLASS.equals(descriptor)
-            && !(SOURCE_V2.equals(source) || SOURCE_DX.equals(source) || SOURCE_WEBVIEW.equals(source))) return null;
+            && !(SOURCE_V2.equals(source) || SOURCE_DX.equals(source))) return null;
         try {
             Object rawParameters = input.getClass().getMethod("getParams").invoke(input);
             if (!(rawParameters instanceof Map<?, ?>)) return null;
@@ -184,7 +182,7 @@ public final class SlimNetworkPolicy {
         purgeCollected();
         if (input == null || owner == null || activity == null || webView == null || url == null) return false;
         if (!RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
-        if (!"com.suda.yzune.wakeupschedule.schedule_import.v2.ParserFragment".equals(owner.getClass().getName())) return false;
+        if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2".equals(owner.getClass().getName())) return false;
         if (!isActiveParser(owner, activity)) return false;
         try {
             Field currentView = owner.getClass().getField("o00OOoo");
@@ -208,7 +206,7 @@ public final class SlimNetworkPolicy {
         purgeCollected();
         if (input == null || owner == null || activity == null || webView == null || url == null) return false;
         if (!RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
-        if (!"com.suda.yzune.wakeupschedule.schedule_import.DXParserLoginFragment".equals(owner.getClass().getName())) return false;
+        if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName())) return false;
         if (!isActiveParser(owner, activity)) return false;
         try {
             Field currentView = owner.getClass().getField("o00OOoo");
@@ -231,7 +229,7 @@ public final class SlimNetworkPolicy {
         purgeCollected();
         if (input == null || owner == null || activity == null || url == null
             || !RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
-        if (!"com.suda.yzune.wakeupschedule.schedule_import.DXParserLoginFragment".equals(owner.getClass().getName())
+        if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName())
             || !isActiveParser(owner, activity) || !url.equals(input.toString())) return false;
         try {
             Field currentView = owner.getClass().getField("o00OOoo");
@@ -252,18 +250,16 @@ public final class SlimNetworkPolicy {
         String descriptor = descriptorOf(input);
         if (SCHOOL_LIST_CLASS.equals(descriptor)) {
             if (!SOURCE_SCHOOL_LIST.equals(source)
-                || !"com.suda.yzune.wakeupschedule.schedule_import.SchoolListActivity".equals(owner.getClass().getName())
+                || !"com.suda.yzune.wakeupschedule.scheduleimport.pages.schoollist.ScheduleImportSchoolListActivity".equals(owner.getClass().getName())
                 || !isActiveActivity(owner)) return null;
             return registerKnownStaticInput(input, owner, source, true);
         }
         if (!SCRIPT_PLUGIN_CLASS.equals(descriptor)) return null;
         String requiredOwner;
         if (SOURCE_V2.equals(source)) {
-            requiredOwner = "com.suda.yzune.wakeupschedule.schedule_import.v2.ParserFragment";
+            requiredOwner = "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2";
         } else if (SOURCE_DX.equals(source)) {
-            requiredOwner = "com.suda.yzune.wakeupschedule.schedule_import.DXParserLoginFragment";
-        } else if (SOURCE_WEBVIEW.equals(source)) {
-            requiredOwner = "com.suda.yzune.wakeupschedule.schedule_import.WebViewLoginFragment";
+            requiredOwner = "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1";
         } else {
             return null;
         }
@@ -307,7 +303,7 @@ public final class SlimNetworkPolicy {
         try {
             if (!Boolean.TRUE.equals(owner.getClass().getMethod("isAdded").invoke(owner))) return false;
             Object attachedActivity = owner.getClass().getMethod("getActivity").invoke(owner);
-            if (attachedActivity != activity || !"com.suda.yzune.wakeupschedule.schedule_import.LoginWebActivity".equals(activity.getClass().getName())) return false;
+            if (attachedActivity != activity || !"com.suda.yzune.wakeupschedule.scheduleimport.pages.login.ScheduleImportLoginActivity".equals(activity.getClass().getName())) return false;
             return !Boolean.TRUE.equals(activity.getClass().getMethod("isFinishing").invoke(activity))
                 && !Boolean.TRUE.equals(activity.getClass().getMethod("isDestroyed").invoke(activity));
         } catch (ReflectiveOperationException | RuntimeException exception) {
@@ -316,7 +312,7 @@ public final class SlimNetworkPolicy {
     }
 
     private static boolean isActiveActivity(Object activity) {
-        if (activity == null || !"com.suda.yzune.wakeupschedule.schedule_import.SchoolListActivity".equals(activity.getClass().getName())) return false;
+        if (activity == null || !"com.suda.yzune.wakeupschedule.scheduleimport.pages.schoollist.ScheduleImportSchoolListActivity".equals(activity.getClass().getName())) return false;
         try {
             return !Boolean.TRUE.equals(activity.getClass().getMethod("isFinishing").invoke(activity))
                 && !Boolean.TRUE.equals(activity.getClass().getMethod("isDestroyed").invoke(activity));
@@ -357,6 +353,13 @@ public final class SlimNetworkPolicy {
         return parent == null || !parent.isLive() ? null : parent.owner.get();
     }
 
+    static synchronized ParentToken fileImportParentFor(Object input) {
+        Object owner = FileImportFlow.ownerForBootstrap(input);
+        if (owner == null) return null;
+        return new ParentToken(new IdentityWeakReference(input, COLLECTED), new IdentityWeakReference(owner, COLLECTED),
+            null, SOURCE_FILE_IMPORT, null);
+    }
+
     static synchronized String sourceFor(ParentToken parent) {
         purgeCollected();
         return parent == null || !parent.isLive() ? null : parent.source;
@@ -367,7 +370,7 @@ public final class SlimNetworkPolicy {
         purgeCollected();
         if (input == null) return false;
         License license = DYNAMIC.get(new IdentityWeakReference(input, null));
-        return license != null && license.isLive();
+        return license != null && license.isLive() || FileImportFlow.hasPermit(input);
     }
 
     /** Enter a short-lived bootstrap scope on the worker that performs the original native initialization. */
@@ -491,7 +494,8 @@ public final class SlimNetworkPolicy {
         if (originalInput == null || wrapperInput == null || originalInput == wrapperInput) return false;
         IdentityWeakReference originalKey = new IdentityWeakReference(originalInput, null);
         License license = DYNAMIC.remove(originalKey);
-        if (license == null || !license.isLive()) return false;
+        if (license == null) return FileImportFlow.transfer(originalInput, wrapperInput);
+        if (!license.isLive()) return false;
         IdentityWeakReference wrapperKey = new IdentityWeakReference(wrapperInput, COLLECTED);
         if (DYNAMIC.containsKey(wrapperKey)) return false;
         license.parent.input = wrapperKey;
@@ -557,12 +561,9 @@ public final class SlimNetworkPolicy {
         if (SCHOOL_LIST_CLASS.equals(classDescriptor)) {
             validSource = SOURCE_SCHOOL_LIST.equals(license.source) && allowsStatic(classDescriptor, url, parameters);
         } else if (SCRIPT_PLUGIN_CLASS.equals(classDescriptor)) {
-            validSource = (SOURCE_V2.equals(license.source) || SOURCE_DX.equals(license.source)
-                || SOURCE_WEBVIEW.equals(license.source))
+            validSource = (SOURCE_V2.equals(license.source) || SOURCE_DX.equals(license.source))
                 && allowsStatic(classDescriptor, url, parameters);
         } else if (SOURCE_SCHOOL_LIST.equals(license.source)) {
-            validSource = HTTP_CURRENCY_WRAPPER_CLASS.equals(classDescriptor);
-        } else if (SOURCE_WEBVIEW.equals(license.source)) {
             validSource = HTTP_CURRENCY_WRAPPER_CLASS.equals(classDescriptor);
         } else {
             validSource = RAW_BRIDGE_CLASS.equals(classDescriptor)
@@ -779,6 +780,7 @@ public final class SlimNetworkPolicy {
         }
 
         private boolean isLive() {
+            if (SOURCE_FILE_IMPORT.equals(source) && !FileImportFlow.hasPermit(input.get())) return false;
             return active && input.get() != null && owner.get() != null && (webView == null || webView.get() != null);
         }
 
