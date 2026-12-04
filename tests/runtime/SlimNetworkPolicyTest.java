@@ -5,13 +5,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
-import com.suda.yzune.wakeupschedule.aaa.model.SchoolListBean;
-import com.suda.yzune.wakeupschedule.aaa.model.ScriptEnpluginBean;
-import com.suda.yzune.wakeupschedule.schedule_import.LoginWebActivity;
-import com.suda.yzune.wakeupschedule.schedule_import.DXParserLoginFragment;
+import com.suda.yzune.wakeupschedule.scheduleimport.data.dto.SchoolListBean;
+import com.suda.yzune.wakeupschedule.scheduleimport.data.dto.ScriptEnpluginBean;
+import com.suda.yzune.wakeupschedule.scheduleimport.pages.login.ScheduleImportLoginActivity;
+import com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1;
 import com.suda.yzune.wakeupschedule.schedule_import.WebViewLoginFragment;
-import com.suda.yzune.wakeupschedule.schedule_import.v2.ParserFragment;
-import o0o00O0O.OooOO0;
+import com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2;
+import o0oOoO0.OooOo00;
 
 public final class SlimNetworkPolicyTest {
     private static final String SCHOOL = SlimNetworkPolicy.SCHOOL_LIST_CLASS;
@@ -33,6 +33,8 @@ public final class SlimNetworkPolicyTest {
         testBootstrapChildAndTransportAreScoped();
         testReflectedAntispamInputSnapshot();
         testBootstrapOwnerRevocationAndRetry();
+        FileImportPermitTest.main(args);
+        FileImportFlowFixture.main(args);
         System.out.println("SlimNetworkPolicyTest passed");
     }
 
@@ -42,7 +44,7 @@ public final class SlimNetworkPolicyTest {
         check(!SlimNetworkPolicy.allowsStatic(SCHOOL, "https://api.wakeup.fun/wakeup/user/info", Collections.<String, String>emptyMap()), "school class cannot call user API");
         check(!SlimNetworkPolicy.allowsStatic("Lother/Class;", "/wakeup/school/info", Collections.<String, String>emptyMap()), "wrong request class rejected");
         check(!SlimNetworkPolicy.allowsStatic(SCHOOL, "/wakeup/school/../user/info", Collections.<String, String>emptyMap()), "path traversal rejected");
-        String[][] pairs = { {"index", "node-course-parser"}, {"wakeup_schedule_inject_script", "wakeup_schedule"}, {"index", "table-image-export"} };
+        String[][] pairs = { {"index", "node-course-parser"}, {"wakeup_schedule_inject_script", "wakeup_schedule"} };
         for (String[] pair : pairs) {
             Map<String, String> parameters = new HashMap<String, String>();
             parameters.put("type", pair[0]);
@@ -152,28 +154,28 @@ public final class SlimNetworkPolicyTest {
 
     private static void testProductionV2BridgeAdapterChecksRealOwnerAndView() {
         SlimNetworkPolicy.clearForTest();
-        LoginWebActivity activity = new LoginWebActivity();
-        ParserFragment owner = new ParserFragment();
+        ScheduleImportLoginActivity activity = new ScheduleImportLoginActivity();
+        ScheduleImportFragmentV2 owner = new ScheduleImportFragmentV2();
         Object currentView = new Object();
         owner.activity = activity;
         owner.o00OOoo = currentView;
         check(SlimNetworkPolicy.bindCurrentWebView(owner, currentView), "v2 view creation records the current WebView before bridge actions");
 
-        OooOO0 input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=1");
+        OooOo00 input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=1");
         check(SlimNetworkPolicy.registerV2BridgeInput(input, owner, activity, currentView, input.toString()),
-            "production v2 adapter accepts the exact attached LoginWebActivity and current WebView");
+            "production v2 adapter accepts the exact attached ScheduleImportLoginActivity and current WebView");
         check(SlimNetworkPolicy.ownerFor(SlimNetworkPolicy.parentFor(input)) == owner,
             "registered v2 parent retains the concrete Fragment owner identity");
         check(!SlimNetworkPolicy.registerV2BridgeInput(input, owner, activity, currentView, input.toString()),
             "same raw input cannot be registered twice");
         check(SlimNetworkPolicy.revokeOwner(owner) == 1, "view teardown revokes the production adapter permit");
 
-        OooOO0 stale = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=2");
+        OooOo00 stale = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=2");
         check(SlimNetworkPolicy.registerV2BridgeInput(stale, owner, activity, new Object(), stale.toString()) == false,
             "a WebView other than the Fragment's current field is rejected");
         activity.destroyed = true;
         check(!SlimNetworkPolicy.registerV2BridgeInput(stale, owner, activity, currentView, stale.toString()),
-            "destroyed LoginWebActivity is rejected");
+            "destroyed ScheduleImportLoginActivity is rejected");
         activity.destroyed = false;
         owner.added = false;
         check(!SlimNetworkPolicy.registerV2BridgeInput(stale, owner, activity, currentView, stale.toString()),
@@ -181,19 +183,19 @@ public final class SlimNetworkPolicyTest {
         owner.added = true;
         activity.finishing = true;
         check(!SlimNetworkPolicy.registerV2BridgeInput(stale, owner, activity, currentView, stale.toString()),
-            "finishing LoginWebActivity is rejected");
+            "finishing ScheduleImportLoginActivity is rejected");
         SlimNetworkPolicy.clearForTest();
     }
 
     private static void testProductionDxBridgeAdapterChecksRealOwnerAndView() {
         SlimNetworkPolicy.clearForTest();
-        LoginWebActivity activity = new LoginWebActivity();
-        DXParserLoginFragment owner = new DXParserLoginFragment();
+        ScheduleImportLoginActivity activity = new ScheduleImportLoginActivity();
+        ScheduleImportFragmentV1 owner = new ScheduleImportFragmentV1();
         Object currentView = new Object();
         owner.activity = activity;
         owner.o00OOoo = currentView;
         check(SlimNetworkPolicy.bindCurrentWebView(owner, currentView), "DX view creation records the current WebView before iframe actions");
-        OooOO0 input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=dx");
+        OooOo00 input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=dx");
         check(SlimNetworkPolicy.registerDxBridgeInput(input, owner, activity, currentView, input.toString()),
             "production DX adapter accepts the current iframe bridge owner and view");
         check(SlimNetworkPolicy.parentFor(input) != null, "DX request receives an owner-bound parent identity");
@@ -247,24 +249,24 @@ public final class SlimNetworkPolicyTest {
     private static void testStaticMatchRequiresParentIdentity() {
         Map<String, String> empty = Collections.emptyMap();
         String url = "https://api.wakeup.fun/wakeup/school/info";
-        SchoolListBean.OooO00o request = new SchoolListBean.OooO00o();
+        SchoolListBean.Input request = new SchoolListBean.Input();
         check(SlimNetworkPolicy.allowsStatic(SCHOOL, url, empty), "static route is a qualification only");
         check(!SlimNetworkPolicy.allowsQueue(SCHOOL, url, empty, request), "static match without a teaching owner cannot send");
 
         Object owner = new Object();
         SlimNetworkPolicy.ParentToken parent = SlimNetworkPolicy.registerKnownStaticInput(
             request, owner, SlimNetworkPolicy.SOURCE_SCHOOL_LIST, true);
-        check(parent != null, "live SchoolListActivity route issues opaque parent");
+        check(parent != null, "live ScheduleImportSchoolListActivity route issues opaque parent");
         check(!SlimNetworkPolicy.allowsQueue("Lother/Request;", url, empty, request), "wrong request class cannot spend a school-list permit");
         check(!SlimNetworkPolicy.allowsQueue(SCHOOL, url, empty, request), "failed class check revokes rather than retaining its permit");
 
-        SchoolListBean.OooO00o validRequest = new SchoolListBean.OooO00o();
+        SchoolListBean.Input validRequest = new SchoolListBean.Input();
         parent = SlimNetworkPolicy.registerKnownStaticInput(validRequest, owner, SlimNetworkPolicy.SOURCE_SCHOOL_LIST, true);
         check(parent != null, "a valid request receives a new owner-bound parent after failed class check");
         check(SlimNetworkPolicy.allowsQueue(SCHOOL, validRequest.toString(), empty, validRequest), "registered parent permits its exact request once");
         check(!SlimNetworkPolicy.allowsQueue(SCHOOL, validRequest.toString(), empty, validRequest), "static parent cannot replay");
 
-        SchoolListBean.OooO00o rewritten = new SchoolListBean.OooO00o();
+        SchoolListBean.Input rewritten = new SchoolListBean.Input();
         SlimNetworkPolicy.ParentToken rewrittenParent = SlimNetworkPolicy.registerKnownStaticInput(
             rewritten, owner, SlimNetworkPolicy.SOURCE_SCHOOL_LIST, true);
         check(rewrittenParent != null, "second independent request receives its own parent");
@@ -275,7 +277,7 @@ public final class SlimNetworkPolicyTest {
 
     private static void testKnownStaticInputsRequireRouteOwner() {
         Object schoolActivity = new Object();
-        SchoolListBean.OooO00o schoolRequest = new SchoolListBean.OooO00o();
+        SchoolListBean.Input schoolRequest = new SchoolListBean.Input();
         SlimNetworkPolicy.ParentToken schoolParent = SlimNetworkPolicy.registerKnownStaticInput(
             schoolRequest, schoolActivity, SlimNetworkPolicy.SOURCE_SCHOOL_LIST, true);
         check(schoolParent != null, "exact SchoolListBean request registers from its active route");
@@ -286,7 +288,7 @@ public final class SlimNetworkPolicyTest {
             Collections.<String, String>emptyMap(), schoolWrapper), "relative school path matches its resolved official API URL");
 
         Object parser = new Object();
-        ScriptEnpluginBean.OooO00o plugin = new ScriptEnpluginBean.OooO00o("index", "node-course-parser");
+        ScriptEnpluginBean.Input plugin = new ScriptEnpluginBean.Input("index", "node-course-parser");
         SlimNetworkPolicy.ParentToken pluginParent = SlimNetworkPolicy.registerKnownStaticInput(
             plugin, parser, SlimNetworkPolicy.SOURCE_V2, true);
         check(pluginParent != null, "exact parser plugin pair registers from an active parser");
@@ -295,80 +297,67 @@ public final class SlimNetworkPolicyTest {
         params.put("name", "node-course-parser");
         check(SlimNetworkPolicy.allowsQueue(PLUGIN, plugin.toString(), params, plugin), "exact parser plugin reaches the queue gate");
 
-        ScriptEnpluginBean.OooO00o webViewPlugin = new ScriptEnpluginBean.OooO00o("index", "table-image-export");
-        check(SlimNetworkPolicy.registerKnownStaticInput(webViewPlugin, parser, SlimNetworkPolicy.SOURCE_WEBVIEW, true) != null,
-            "legacy WebView table-image parser endpoint has an owner-bound permit");
-        Object webViewWrapper = new Object();
-        check(SlimNetworkPolicy.transfer(webViewPlugin, webViewWrapper), "legacy plugin permit transfers once");
-        params.put("name", "table-image-export");
-        check(SlimNetworkPolicy.allowsQueue(SlimNetworkPolicy.HTTP_CURRENCY_WRAPPER_CLASS,
-            webViewPlugin.toString(), params, webViewWrapper), "legacy plugin wrapper is checked against the registered URL");
+        ScriptEnpluginBean.Input retiredPlugin = new ScriptEnpluginBean.Input("index", "table-image-export");
+        check(SlimNetworkPolicy.registerKnownStaticInput(retiredPlugin, parser, "legacy-parser-webview", true) == null,
+            "the retired source cannot issue a static permit");
+        check(SlimNetworkPolicy.registerKnownStaticInput(retiredPlugin, parser, SlimNetworkPolicy.SOURCE_V2, true) == null,
+            "the retired plugin is rejected even with the current V2 source");
+        check(SlimNetworkPolicy.registerKnownStaticInput(retiredPlugin, parser, SlimNetworkPolicy.SOURCE_DX, true) == null,
+            "the retired plugin is rejected even with the current V1 source");
+        check(!SlimNetworkPolicy.transfer(retiredPlugin, new Object()), "retired plugin has no permit to transfer");
 
-        ScriptEnpluginBean.OooO00o tracking = new ScriptEnpluginBean.OooO00o("tracking", "wakeup-tracking-inject-script");
+        ScriptEnpluginBean.Input tracking = new ScriptEnpluginBean.Input("tracking", "wakeup-tracking-inject-script");
         check(SlimNetworkPolicy.registerKnownStaticInput(tracking, parser, SlimNetworkPolicy.SOURCE_V2, true) == null,
             "tracking plugin pair never receives a parent");
         check(SlimNetworkPolicy.registerKnownStaticInput(new Object(), parser, SlimNetworkPolicy.SOURCE_V2, true) == null,
             "unknown input class cannot use a static parent helper");
-        check(SlimNetworkPolicy.registerKnownStaticInput(new ScriptEnpluginBean.OooO00o("index", "table-image-export"),
-            parser, SlimNetworkPolicy.SOURCE_WEBVIEW, false) == null,
-            "inactive legacy owner cannot register a plugin request");
         SlimNetworkPolicy.clearForTest();
     }
 
     private static void testProductionStaticAdapterChecksRouteOwner() {
         SlimNetworkPolicy.clearForTest();
-        LoginWebActivity activity = new LoginWebActivity();
-        ParserFragment parser = new ParserFragment();
+        ScheduleImportLoginActivity activity = new ScheduleImportLoginActivity();
+        ScheduleImportFragmentV2 parser = new ScheduleImportFragmentV2();
         parser.activity = activity;
         parser.o00OOoo = new Object();
-        ScriptEnpluginBean.OooO00o plugin = new ScriptEnpluginBean.OooO00o("index", "node-course-parser");
+        ScriptEnpluginBean.Input plugin = new ScriptEnpluginBean.Input("index", "node-course-parser");
         SlimNetworkPolicy.ParentToken parent = SlimNetworkPolicy.registerKnownTeachingStaticInput(
             plugin, parser, SlimNetworkPolicy.SOURCE_V2);
         check(parent != null && SlimNetworkPolicy.parentFor(plugin) == parent,
             "production static adapter accepts only the active v2 parser owner with a live WebView");
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_DX) == null,
+            new ScriptEnpluginBean.Input("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_DX) == null,
             "v2 Fragment cannot claim the DX route source");
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "node-course-parser"), new Object(), SlimNetworkPolicy.SOURCE_V2) == null,
+            new ScriptEnpluginBean.Input("index", "node-course-parser"), new Object(), SlimNetworkPolicy.SOURCE_V2) == null,
             "a static path match without the concrete teaching owner is insufficient");
         Object oldView = parser.o00OOoo;
         check(SlimNetworkPolicy.revokeOwner(parser) == 1, "static plugin owner teardown removes its permit");
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_V2) == null,
+            new ScriptEnpluginBean.Input("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_V2) == null,
             "the destroyed view cannot re-register itself before recreation");
         parser.o00OOoo = new Object();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_V2) != null,
+            new ScriptEnpluginBean.Input("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_V2) != null,
             "a recreated Fragment view can register its new WebView identity");
         check(parser.o00OOoo != oldView, "recreation uses a fresh WebView object");
 
         WebViewLoginFragment legacy = new WebViewLoginFragment();
         legacy.activity = activity;
         legacy.o00OOoo = new Object();
-        ScriptEnpluginBean.OooO00o legacyPlugin = new ScriptEnpluginBean.OooO00o("index", "table-image-export");
-        check(SlimNetworkPolicy.registerKnownTeachingStaticInput(legacyPlugin, legacy, SlimNetworkPolicy.SOURCE_WEBVIEW) != null,
-            "the legacy WebView owner registers its current table-export input using the 6.6.0 field");
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "table-image-export"), legacy, SlimNetworkPolicy.SOURCE_V2) == null,
-            "legacy WebView owner cannot claim the v2 source");
-        Object legacyView = legacy.o00OOoo;
-        check(SlimNetworkPolicy.revokeOwner(legacy) == 1, "legacy owner teardown revokes its request");
+            new ScriptEnpluginBean.Input("index", "table-image-export"), legacy, "legacy-parser-webview") == null,
+            "the former WebView owner is refused even while attached to an active import activity");
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "table-image-export"), legacy, SlimNetworkPolicy.SOURCE_WEBVIEW) == null,
-            "legacy owner cannot reuse a destroyed WebView");
-        legacy.o00OOoo = new Object();
-        check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "table-image-export"), legacy, SlimNetworkPolicy.SOURCE_WEBVIEW) != null,
-            "a recreated legacy view binds only its new WebView identity");
-        check(legacy.o00OOoo != legacyView, "legacy recreation swaps the current WebView");
+            new ScriptEnpluginBean.Input("index", "node-course-parser"), legacy, SlimNetworkPolicy.SOURCE_V2) == null,
+            "the former WebView owner cannot claim the V2 permission");
 
-        ParserFragment detached = new ParserFragment();
+        ScheduleImportFragmentV2 detached = new ScheduleImportFragmentV2();
         detached.activity = activity;
         detached.added = false;
         detached.o00OOoo = new Object();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
-            new ScriptEnpluginBean.OooO00o("index", "node-course-parser"), detached, SlimNetworkPolicy.SOURCE_V2) == null,
+            new ScriptEnpluginBean.Input("index", "node-course-parser"), detached, SlimNetworkPolicy.SOURCE_V2) == null,
             "detached Fragment cannot register a static script permit");
         SlimNetworkPolicy.clearForTest();
     }
@@ -493,8 +482,8 @@ public final class SlimNetworkPolicyTest {
         return SlimNetworkPolicy.registerDynamic(request, owner, view, view, url, source, true, true, false);
     }
 
-    private static OooOO0 newRawInput(String url) {
-        return new OooOO0(url, Collections.<String, String>emptyMap(), 1, Object.class);
+    private static OooOo00 newRawInput(String url) {
+        return new OooOo00(url, Collections.<String, String>emptyMap(), 1, Object.class);
     }
 
     private static void check(boolean condition, String message) {

@@ -30,7 +30,7 @@ public final class LogPage {
     static final String EMPTY_HINT = "应用崩溃或异常退出时会自动记录";
     private static final Object LOCK = new Object();
     private static final String LOG_EXTRA = "wakeup_noads_log_page";
-    private static final String SETTINGS_ACTIVITY = "com.suda.yzune.wakeupschedule.settings.SettingsActivity";
+    private static final String SETTINGS_ACTIVITY = "com.suda.yzune.wakeupschedule.settings.pages.main.SettingsMainActivity";
     private static final int FLAG_ACTIVITY_SINGLE_TOP = 0x20000000;
     private static final Map<Object, Controller> CONTROLLERS = new WeakHashMap<Object, Controller>();
     private static final Map<Object, Boolean> FINISHED_ACTIVITIES = new WeakHashMap<Object, Boolean>();

@@ -1,8 +1,8 @@
 package com.suda.yzune.wakeupschedule.slim;
 
-import com.suda.yzune.wakeupschedule.aaa.model.SchoolListBean;
-import com.suda.yzune.wakeupschedule.aaa.v1.HttpCurrencyRequest;
-import com.suda.yzune.wakeupschedule.schedule_import.SchoolListActivity;
+import com.suda.yzune.wakeupschedule.scheduleimport.data.dto.SchoolListBean;
+import com.suda.yzune.wakeupschedule.networking.data.dto.HttpCurrencyRequest;
+import com.suda.yzune.wakeupschedule.scheduleimport.pages.schoollist.ScheduleImportSchoolListActivity;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,8 +21,8 @@ public final class NetworkAdapterTest {
 
     private static void permitsOnlyTheOwnerBoundInputAndWrapper() {
         SlimNetworkPolicy.clearForTest();
-        SchoolListActivity owner = new SchoolListActivity();
-        SchoolListBean.OooO00o original = new SchoolListBean.OooO00o();
+        ScheduleImportSchoolListActivity owner = new ScheduleImportSchoolListActivity();
+        SchoolListBean.Input original = new SchoolListBean.Input();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(original, owner, SlimNetworkPolicy.SOURCE_SCHOOL_LIST) != null,
             "the real school-list owner registers the reviewed parent input");
 
@@ -44,8 +44,8 @@ public final class NetworkAdapterTest {
 
     private static void rejectsRewrittenAndUnregisteredInputBeforeQueueing() {
         SlimNetworkPolicy.clearForTest();
-        SchoolListActivity owner = new SchoolListActivity();
-        SchoolListBean.OooO00o registered = new SchoolListBean.OooO00o();
+        ScheduleImportSchoolListActivity owner = new ScheduleImportSchoolListActivity();
+        SchoolListBean.Input registered = new SchoolListBean.Input();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(registered, owner, SlimNetworkPolicy.SOURCE_SCHOOL_LIST) != null,
             "fixture begins with one legitimate owner-bound parent");
         FixtureQueue queue = new FixtureQueue();
@@ -55,7 +55,7 @@ public final class NetworkAdapterTest {
         check(!queue.send(SlimNetworkPolicy.SCHOOL_LIST_CLASS, "/wakeup/school/info?versionTimeLine=2", params,
             registered, success, failure), "the queue compares the exact authorized relative URL snapshot");
         check(!queue.send(SlimNetworkPolicy.SCHOOL_LIST_CLASS, "/wakeup/school/info?versionTimeLine=1", params,
-            new SchoolListBean.OooO00o(), success, failure), "a legal class and path without an owner permit is rejected");
+            new SchoolListBean.Input(), success, failure), "a legal class and path without an owner permit is rejected");
         check(queue.enqueued == 0 && success.get() == 0 && failure.get() == 2,
             "both invalid paths stop before enqueue and complete failure exactly once each");
         SlimNetworkPolicy.clearForTest();
@@ -63,8 +63,8 @@ public final class NetworkAdapterTest {
 
     private static void consumesQueuePermitsOnceAndFailsWithoutSuccess() {
         SlimNetworkPolicy.clearForTest();
-        SchoolListActivity owner = new SchoolListActivity();
-        SchoolListBean.OooO00o original = new SchoolListBean.OooO00o();
+        ScheduleImportSchoolListActivity owner = new ScheduleImportSchoolListActivity();
+        SchoolListBean.Input original = new SchoolListBean.Input();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(original, owner, SlimNetworkPolicy.SOURCE_SCHOOL_LIST) != null,
             "the queue path begins with an owner-bound school input");
         HttpCurrencyRequest.OooO00o wrapper = new HttpCurrencyRequest.OooO00o("/wakeup/school/info?versionTimeLine=1");

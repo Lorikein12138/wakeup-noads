@@ -1,6 +1,6 @@
-package com.suda.yzune.wakeupschedule.schedule_import;
+package com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2;
 
-public final class DXParserLoginFragment {
+public final class ScheduleImportFragmentV2 {
     public Object o00OOoo;
     public Object activity;
     public boolean added = true;

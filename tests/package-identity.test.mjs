@@ -17,11 +17,12 @@ const currentId = DEFAULT_APPLICATION_ID;
 const officialId = 'com.suda.yzune.wakeupschedule';
 
 const targets = [
-  'smali_classes6/com/suda/yzune/wakeupschedule/ScheduleContentProvider.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/utils/AppWidgetUtils.smali',
+  'smali_classes6/com/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider.smali',
+  'smali_classes6/o0o000OO/OooOOO0.smali',
+  'smali_classes6/com/suda/yzune/wakeupschedule/widgets/AppWidgetUtils.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/today_appwidget/TodayCourseAppWidget.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/ScheduleFragment$exportIcsLauncher$1$1$storageUri$1.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/ScheduleFragment$exportAsICal$1$uri$1.smali',
+  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment$exportIcsLauncher$1$1$storageUri$1.smali',
+  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment$exportAsICal$1$uri$1.smali',
 ];
 
 function attribute(text, name) {
@@ -138,23 +139,23 @@ test('version metadata and local Provider/widget URIs use the new identity witho
   assert.match(yaml, /^  versionName: wakeup-noads-v6\.5\.2-r1\s*$/m);
 
   const providerPath = targets[0];
-  const providerMatcher = await readSmaliMethod(fixture.root, providerPath, 'Lcom/suda/yzune/wakeupschedule/ScheduleContentProvider;', 'public static final OooO0oo(Lcom/suda/yzune/wakeupschedule/ScheduleContentProvider;)Landroid/content/UriMatcher;');
+  const providerMatcher = await readSmaliMethod(fixture.root, providerPath, 'Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;', 'public static final OooO0oo(Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;)Landroid/content/UriMatcher;');
   assert.match(providerMatcher, /const-string v3, "io\.github\.wakeupnoads\.provider"/);
   for (const route of ['show_table_id', 'table_config/#', 'course_list/#', 'table_list', 'refresh', 'scrollable', 'has_init']) {
     assert.ok(providerMatcher.includes(`"${route}"`), `UriMatcher retains ${route}`);
   }
-  const selfCheck = await readSmaliMethod(fixture.root, providerPath, 'Lcom/suda/yzune/wakeupschedule/ScheduleContentProvider;', 'public query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;');
+  const selfCheck = await readSmaliMethod(fixture.root, providerPath, 'Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;', 'public query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;');
   assert.match(selfCheck, /const-string p2, "io\.github\.wakeupnoads"/);
-  const widget = targets[1];
-  const refresh = await readSmaliMethod(fixture.root, widget, 'Lcom/suda/yzune/wakeupschedule/utils/AppWidgetUtils;', 'public final OooOOO0(Landroid/content/Context;Z)V');
+  const widget = targets[2];
+  const refresh = await readSmaliMethod(fixture.root, targets[1], 'Lo0o000OO/OooOOO0;', 'public final OooO00o(Landroid/content/Context;Z)V');
   assert.match(refresh, /content:\/\/io\.github\.wakeupnoads\.provider\/refresh/);
-  const configure = await readSmaliMethod(fixture.root, widget, 'Lcom/suda/yzune/wakeupschedule/utils/AppWidgetUtils;', 'public final OooOOoo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V');
+  const configure = await readSmaliMethod(fixture.root, widget, 'Lcom/suda/yzune/wakeupschedule/widgets/AppWidgetUtils;', 'public final OooOOOo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V');
   assert.match(configure, /content:\/\/io\.github\.wakeupnoads\.provider\/show_table_id/);
   assert.match(configure, /content:\/\/io\.github\.wakeupnoads\.provider\/table_config\//);
-  const today = await readSmaliMethod(fixture.root, targets[2], 'Lcom/suda/yzune/wakeupschedule/today_appwidget/TodayCourseAppWidget;', 'public OooO00o(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;[I)V');
+  const today = await readSmaliMethod(fixture.root, targets[3], 'Lcom/suda/yzune/wakeupschedule/today_appwidget/TodayCourseAppWidget;', 'public OooO00o(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;[I)V');
   assert.match(today, /content:\/\/io\.github\.wakeupnoads\.provider\/has_init/);
 
-  for (const relativePath of targets.slice(3)) {
+  for (const relativePath of targets.slice(4)) {
     assert.equal(await readFile(path.join(fixture.root, relativePath), 'utf8'), await readFile(path.join(decoded, relativePath), 'utf8'), 'runtime FileProvider authority construction remains dynamic and unchanged');
   }
   for (const relativePath of targets) {

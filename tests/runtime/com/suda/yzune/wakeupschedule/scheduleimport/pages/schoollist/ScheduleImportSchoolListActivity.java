@@ -1,6 +1,6 @@
-package com.suda.yzune.wakeupschedule.schedule_import;
+package com.suda.yzune.wakeupschedule.scheduleimport.pages.schoollist;
 
-public final class LoginWebActivity {
+public final class ScheduleImportSchoolListActivity {
     public boolean finishing;
     public boolean destroyed;
 

@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Android, preference, native, and service checks are supplied by the Smali adapter.
  */
 public final class TeachingBootstrap {
-    private static final String SCHOOL_LIST_ACTIVITY = "com.suda.yzune.wakeupschedule.schedule_import.SchoolListActivity";
-    private static final String LOGIN_WEB_ACTIVITY = "com.suda.yzune.wakeupschedule.schedule_import.LoginWebActivity";
+    private static final String SCHOOL_LIST_ACTIVITY = "com.suda.yzune.wakeupschedule.scheduleimport.pages.schoollist.ScheduleImportSchoolListActivity";
+    private static final String LOGIN_WEB_ACTIVITY = "com.suda.yzune.wakeupschedule.scheduleimport.pages.login.ScheduleImportLoginActivity";
 
     public enum Result {
         READY,
@@ -95,6 +95,7 @@ public final class TeachingBootstrap {
     /** Production adapter entry used by patched background EncryptNet construction paths. */
     public static Result ensureReadyForInput(Object input) {
         SlimNetworkPolicy.ParentToken parent = SlimNetworkPolicy.parentFor(input);
+        if (parent == null) parent = SlimNetworkPolicy.fileImportParentFor(input);
         Object owner = SlimNetworkPolicy.ownerFor(parent);
         if (parent == null || owner == null) return Result.NO_PARENT;
         return new TeachingBootstrap().ensureReady(parent, new ReflectivePlatform(owner, parent));
@@ -133,7 +134,7 @@ public final class TeachingBootstrap {
                 try {
                     ClassLoader loader = TeachingBootstrap.class.getClassLoader();
                     Class<?> contextType = Class.forName("android.content.Context", false, loader);
-                    Class<?> inputType = Class.forName("o000oo0.OooO0o", false, loader);
+                    Class<?> inputType = Class.forName("o000oo00.OooO0OO", false, loader);
                     Class<?> successType = Class.forName("com.baidu.homework.common.net.OooOo00$Oooo0", false, loader);
                     Class<?> errorType = Class.forName("com.baidu.homework.common.net.OooOo00$OooOo00", false, loader);
                     Method method = owner.getClass().getMethod("o00oOoo", contextType, boolean.class, inputType, successType, errorType);
@@ -296,14 +297,12 @@ public final class TeachingBootstrap {
 
         @Override public boolean isTeachingRoute() {
             if (SlimNetworkPolicy.SOURCE_SCHOOL_LIST.equals(source)) return SCHOOL_LIST_ACTIVITY.equals(owner.getClass().getName());
+            if (SlimNetworkPolicy.SOURCE_FILE_IMPORT.equals(source)) return FileImportFlow.isFileActivity(owner);
             if (SlimNetworkPolicy.SOURCE_V2.equals(source)) {
-                return "com.suda.yzune.wakeupschedule.schedule_import.v2.ParserFragment".equals(owner.getClass().getName());
+                return "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2".equals(owner.getClass().getName());
             }
             if (SlimNetworkPolicy.SOURCE_DX.equals(source)) {
-                return "com.suda.yzune.wakeupschedule.schedule_import.DXParserLoginFragment".equals(owner.getClass().getName());
-            }
-            if (SlimNetworkPolicy.SOURCE_WEBVIEW.equals(source)) {
-                return "com.suda.yzune.wakeupschedule.schedule_import.WebViewLoginFragment".equals(owner.getClass().getName());
+                return "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName());
             }
             return false;
         }
@@ -314,7 +313,7 @@ public final class TeachingBootstrap {
                 if (context == null) return false;
                 Class<?> contextType = Class.forName("android.content.Context", false,
                     TeachingBootstrap.class.getClassLoader());
-                Method privacyGate = classFor("com.suda.yzune.wakeupschedule.utils.o0000OO0")
+                Method privacyGate = classFor("o0Ooo00o.OooOOOO")
                     .getMethod("OooO0Oo", contextType);
                 Object result = privacyGate.invoke(null, context);
                 return Boolean.TRUE.equals(result);
@@ -365,7 +364,7 @@ public final class TeachingBootstrap {
 
         @Override public int actualVersionCode() {
             try {
-                Object value = invokeStatic("o000o0O.OooOOOO", "OooOO0");
+                Object value = invokeStatic("o000o0O0.OooOO0O", "OooOO0");
                 return value instanceof Number ? ((Number) value).intValue() : 0;
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 return 0;
@@ -374,7 +373,7 @@ public final class TeachingBootstrap {
 
         @Override public boolean isBaseutilReady() {
             try {
-                return Boolean.TRUE.equals(invokeStatic("o0o000O.oo000o", "OooO0oO"));
+                return Boolean.TRUE.equals(invokeStatic("o0oOOooo.o0O0OOO0", "OooO0oO"));
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 return false;
             }
@@ -382,7 +381,7 @@ public final class TeachingBootstrap {
 
         @Override public boolean initializeOrRebindBaseutil() {
             try {
-                return Boolean.TRUE.equals(invokeStatic("o0o000O.oo000o", "OooO0o"));
+                return Boolean.TRUE.equals(invokeStatic("o0oOOooo.o0O0OOO0", "OooO0o"));
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 throw new IllegalStateException("baseutil initialization failed", exception);
             }
@@ -390,7 +389,7 @@ public final class TeachingBootstrap {
 
         @Override public boolean hasVersionCodeSeededKey(int versionCode) {
             try {
-                Object key = classFor("o0o000O.oo000o")
+                Object key = classFor("o0oOOooo.o0O0OOO0")
                     .getMethod("OooO0O0", String.class).invoke(null, String.valueOf(versionCode));
                 return isUsableVersionKey(key);
             } catch (ReflectiveOperationException | RuntimeException exception) {
@@ -402,6 +401,7 @@ public final class TeachingBootstrap {
             if (SlimNetworkPolicy.SOURCE_SCHOOL_LIST.equals(source)) {
                 return SCHOOL_LIST_ACTIVITY.equals(owner.getClass().getName()) ? owner : null;
             }
+            if (SlimNetworkPolicy.SOURCE_FILE_IMPORT.equals(source)) return FileImportFlow.isFileActivity(owner) ? owner : null;
             if (!booleanMethod(owner, "isAdded")) return null;
             Object activity = owner.getClass().getMethod("getActivity").invoke(owner);
             return activity != null && LOGIN_WEB_ACTIVITY.equals(activity.getClass().getName()) ? activity : null;
