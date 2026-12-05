@@ -1,0 +1,75 @@
+name: Repository Policy
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-repository-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-conventions:
+    name: PR Conventions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check Out Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Branch, PR and Commit Formats
+        shell: python
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          import os
+          import re
+          import subprocess
+
+          types = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+          branch_pattern = re.compile(rf"(?:{types})/[a-z0-9][a-z0-9._-]*")
+          title_pattern = re.compile(rf"(?:{types})\([^()\s]+\): (\S[^\r\n]*)")
+          han_pattern = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+
+          def valid_title(title):
+              match = title_pattern.fullmatch(title)
+              return match is not None and han_pattern.search(match.group(1)) is not None
+
+          base, head = (os.environ[name] for name in ("BASE_SHA", "HEAD_SHA"))
+          if any(not re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
+              raise SystemExit("Invalid PR base or head SHA")
+
+          errors = []
+          if not branch_pattern.fullmatch(os.environ["PR_BRANCH"]):
+              errors.append("Branch name must follow type/lowercase-description")
+          if not valid_title(os.environ["PR_TITLE"]):
+              errors.append("PR title must follow type(scope): Chinese description")
+
+          log = subprocess.run(
+              ["git", "log", "--encoding=UTF-8", "--format=%H%x00%B%x00", f"{base}..{head}"],
+              check=True, capture_output=True,
+          ).stdout.decode("utf-8")
+          fields = log.split("\0")
+          if not log or len(fields) % 2 != 1 or fields[-1].strip():
+              raise SystemExit("No PR commits to check")
+          for sha, message in zip(fields[0:-1:2], fields[1:-1:2]):
+              first_line, _, remainder = message.partition("\n")
+              if not valid_title(first_line.removesuffix("\r")):
+                  errors.append(f"Commit {sha.strip()} title must follow type(scope): Chinese description")
+              if remainder.strip():
+                  errors.append(f"Commit {sha.strip()} must have a title only")
+
+          for error in errors:
+              print(f"::error::{error}")
+          if errors:
+              raise SystemExit(1)
+          print(f"Checked the branch name, PR title and {(len(fields) - 1) // 2} commit message(s).")

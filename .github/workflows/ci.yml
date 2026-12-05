@@ -1,9 +1,9 @@
-name: PR CI
+name: CI
 
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, edited, ready_for_review]
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
@@ -13,94 +13,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pr-conventions:
-    name: pr-conventions
+  whitespace-checks:
+    name: Whitespace Checks
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check Out Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: 检查分支名、PR 标题和提交格式
-        shell: python
+      - name: Check Merge Candidate Whitespace
+        shell: bash
         env:
-          PR_BRANCH: ${{ github.head_ref }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          import os
-          import re
-          import subprocess
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid PR base SHA"
+            exit 1
+          fi
+          git diff --check "$BASE_SHA" HEAD --
 
-          types = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
-          branch_pattern = re.compile(rf"(?:{types})/[a-z0-9][a-z0-9._-]*")
-          title_pattern = re.compile(rf"(?:{types})\([^()\s]+\): (\S[^\r\n]*)")
-          han_pattern = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
-
-          def valid_title(title):
-              match = title_pattern.fullmatch(title)
-              return match is not None and han_pattern.search(match.group(1)) is not None
-
-          base, head = (os.environ[name] for name in ("BASE_SHA", "HEAD_SHA"))
-          if any(not re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
-              raise SystemExit("PR 的 base 或 head SHA 无效")
-
-          errors = []
-          if not branch_pattern.fullmatch(os.environ["PR_BRANCH"]):
-              errors.append("分支名须符合 类型/小写描述")
-          if not valid_title(os.environ["PR_TITLE"]):
-              errors.append("PR 标题须符合 type(scope): 中文描述")
-
-          log = subprocess.run(
-              ["git", "log", "--encoding=UTF-8", "--format=%H%x00%B%x00", f"{base}..{head}"],
-              check=True, capture_output=True,
-          ).stdout.decode("utf-8")
-          fields = log.split("\0")
-          if not log or len(fields) % 2 != 1 or fields[-1].strip():
-              raise SystemExit("PR 没有可核对的提交")
-          for sha, message in zip(fields[0:-1:2], fields[1:-1:2]):
-              first_line, _, remainder = message.partition("\n")
-              if not valid_title(first_line.removesuffix("\r")):
-                  errors.append(f"提交 {sha.strip()} 的标题须符合 type(scope): 中文描述")
-              if remainder.strip():
-                  errors.append(f"提交 {sha.strip()} 只能写标题，不能有正文")
-
-          diff = subprocess.run(
-              ["git", "diff", "--check", base, "HEAD"],
-              capture_output=True, text=True, encoding="utf-8", errors="replace",
-          )
-          if diff.returncode:
-              for line in (diff.stdout + diff.stderr).splitlines():
-                  print(f"  {line}")
-              errors.append("合并候选的 Git 空白检查失败")
-          for error in errors:
-              print(f"::error::{error}")
-          if errors:
-              raise SystemExit(1)
-          print(f"已核对分支名、PR 标题、{(len(fields) - 1) // 2} 个提交格式及合并候选差异。")
-
-  windows-checks:
-    name: windows-checks
+  node-tests:
+    name: Node Tests
     runs-on: windows-2025
     timeout-minutes: 15
     env:
       DOTNET_PROCESSOR_COUNT: '4'
-      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=4 --enable-native-access=ALL-UNNAMED'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check Out Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - name: Set Up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
-        with:
-          distribution: temurin
-          java-version: '25'
-      - name: 运行独立 Node 测试和 Java 运行时测试
+      - name: Run Node Tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -109,7 +59,6 @@ jobs:
           $nodePath = Get-Command node.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source
           "PowerShell $($PSVersionTable.PSVersion)"
           & $nodePath --version
-          & (Join-Path $env:JAVA_HOME 'bin/java.exe') --version
 
           foreach ($file in @(
             'tests/patch-engine.test.mjs',
@@ -129,6 +78,39 @@ jobs:
               throw "$file did not complete with zero failed, cancelled, skipped or todo tests"
             }
           }
+
+  java-runtime-tests:
+    name: Java Runtime Tests
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      DOTNET_PROCESSOR_COUNT: '4'
+      JAVA_TOOL_OPTIONS: '-XX:ActiveProcessorCount=4 --enable-native-access=ALL-UNNAMED'
+    steps:
+      - name: Check Out Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set Up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Set Up Java
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Run Java Runtime Tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'
+          $nodePath = Get-Command node.exe -CommandType Application | Select-Object -First 1 -ExpandProperty Source
+          "PowerShell $($PSVersionTable.PSVersion)"
+          & $nodePath --version
+          & (Join-Path $env:JAVA_HOME 'bin/java.exe') --version
 
           $runtime = @(./scripts/test.ps1 -Suite runtime -NodePath $nodePath -JavaHome $env:JAVA_HOME)
           $runtime | Write-Output

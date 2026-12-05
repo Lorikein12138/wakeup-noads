@@ -96,7 +96,14 @@ pwsh -NoProfile -NonInteractive -File scripts/signing.ps1 -Action Release -UseSa
 pwsh scripts/test.ps1 -Suite <套件名> -NodePath <node.exe 路径> -JavaHome <JDK 目录>
 ```
 
-指向 `main` 的 PR 会运行 `pr-conventions` 和 `windows-checks`。分支名用 `类型/小写描述`，PR 标题和新增提交的标题用 `type(scope): 中文描述`，新增提交只写标题，PR 正文照常。托管 Windows 检查运行可独立执行的 Node 测试和 Java 运行时测试。依赖基线 APK 的构建和教务保护在本机验证。
+指向 `main` 的 PR 在创建、更新提交和重新打开时会运行以下检查。
+
+- `Repository Policy / PR Conventions` 检查分支名、PR 标题和新增提交。分支名用 `类型/小写描述`，PR 标题和新增提交的标题用 `type(scope): 中文描述`。新增提交只写标题，PR 正文照常。
+- `CI / Whitespace Checks` 对 PR 基准提交与合并候选之间的差异运行 `git diff --check`。
+- `CI / Node Tests` 在托管 Windows 运行可独立执行的 Node 测试。
+- `CI / Java Runtime Tests` 在托管 Windows 运行 Java 运行时测试。
+
+仅编辑 PR 标题或正文时，`Repository Policy / PR Conventions` 会按编辑事件中的标题重新运行。同一提交的三项 `CI` 检查沿用已有结果。依赖基线 APK 的构建和教务保护在本机验证。
 
 可用的套件名见 `scripts/test.ps1` 的 `-Suite` 参数。
 
