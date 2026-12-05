@@ -802,7 +802,7 @@ test('joint offline/network patch keeps the two-tab home local and preserves onl
   const localTasks = await readSmaliMethod(root, activityPath, activityClass, 'public final o00000O0()V');
   assert.match(localTasks, /ScheduleActivity\$OooO0o;-><init>/);
   assert.match(localTasks, /ScheduleActivity\$OooO;-><init>/);
-  assert.match(localTasks, /iget-object v4, p0, Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/ScheduleActivity;->o00Oo00:Lo0O0OOO\/OooO0O0;[\s\S]*?invoke-virtual \{v4, v2\}, Lo0O0OOO\/OooO0O0;->OooO0o\(\[Lcom\/homework\/launchmanager\/task\/OooO00o;\)/);
+  assert.match(localTasks, /iget-object v4, p0, Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/ScheduleActivity;->\w+:Lo0O0OOO\/OooO0O0;[\s\S]*?invoke-virtual \{v4, v2\}, Lo0O0OOO\/OooO0O0;->OooO0o\(\[Lcom\/homework\/launchmanager\/task\/OooO00o;\)/);
   for (const signature of [
     'public final o0000O0()V',
     'public final o0000Ooo(Landroid/content/Intent;)V',

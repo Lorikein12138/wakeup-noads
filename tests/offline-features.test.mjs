@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { applyPatchSpec } from '../scripts/patch.mjs';
-import { readSmaliMethod } from './smali-helpers.mjs';
+import { readSmaliClass, readSmaliMethod } from './smali-helpers.mjs';
 
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
@@ -36,6 +36,14 @@ async function patchedFixture(t) {
 test('T11 delayed startup retains local status refresh and UA while removing remote tasks', async (t) => {
   const root = await patchedFixture(t);
   const graph = await readSmaliMethod(root, schedulePath, scheduleClass, 'public final o00000O0()V');
+  const activity = await readSmaliClass(root, schedulePath, scheduleClass);
+  const managerFields = [...activity.matchAll(/^\.field\s+[^\r\n]*\s(\w+):Lo0O0OOO\/OooO0O0;$/gm)];
+  const managerReads = [...graph.matchAll(/^\s*iget-object[^\r\n]*ScheduleActivity;->(\w+):Lo0O0OOO\/OooO0O0;$/gm)];
+  assert.equal(managerFields.length, 1, 'the activity declares one task manager field');
+  assert.equal(managerReads.length, 2, 'the startup graph reads the manager for registration and launch');
+  for (const [, field] of managerReads) {
+    assert.equal(field, managerFields[0][1], 'the startup graph references the declared task manager field');
+  }
   assert.match(graph, /ScheduleActivity\$OooO0o;-><init>/);
   assert.match(graph, /ScheduleActivity\$OooO;-><init>/);
   assert.match(graph, /OooO0o\(\[Lcom\/homework\/launchmanager\/task\/OooO00o;\)/);
