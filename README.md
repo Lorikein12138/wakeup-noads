@@ -103,7 +103,11 @@ pwsh scripts/test.ps1 -Suite <套件名> -NodePath <node.exe 路径> -JavaHome <
 - `CI / Node Tests` 在托管 Windows 运行可独立执行的 Node 测试。
 - `CI / Java Runtime Tests` 在托管 Windows 运行 Java 运行时测试。
 
-仅编辑 PR 标题或正文时，`Repository Policy / PR Conventions` 会按编辑事件中的标题重新运行。同一提交的三项 `CI` 检查沿用已有结果。依赖基线 APK 的构建和教务保护在本机验证。
+仅编辑 PR 标题或正文时，`Repository Policy / PR Conventions` 会按编辑事件中的标题重新运行。同一提交的三项 `CI` 检查沿用已有结果。
+
+PR 以 squash 方式合并。合并提交只写一行标题，在当前合规的 PR 标题末尾追加 `(#实际编号)`。有多个 PR 等待合入 `main` 时，按实际 PR 编号从小到大逐个合并。
+
+`main` 更新后，三项 `CI` 检查在该次推送的实际提交 SHA 上重新运行。空白检查比较推送前后的 `main` 提交。依赖基线 APK 的构建和教务保护在本机验证。
 
 可用的套件名见 `scripts/test.ps1` 的 `-Suite` 参数。
 
