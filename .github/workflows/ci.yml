@@ -4,12 +4,14 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -23,13 +25,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check Merge Candidate Whitespace
+      - name: Check Diff Whitespace
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid PR base SHA"
+            echo "::error::Invalid diff base SHA"
             exit 1
           fi
           git diff --check "$BASE_SHA" HEAD --
