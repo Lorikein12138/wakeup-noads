@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { applyPatchSpec } from '../scripts/patch.mjs';
-import { readSmaliMethod } from './smali-helpers.mjs';
+import { readSmaliClass, readSmaliMethod } from './smali-helpers.mjs';
 
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
@@ -11,6 +11,7 @@ const fragmentPath = 'smali_classes6/com/suda/yzune/wakeupschedule/profile/pages
 const layoutPath = 'res/layout/fragment_mine_tab_content_view_new.xml';
 const fragmentClass = 'Lcom/suda/yzune/wakeupschedule/profile/pages/main/ProfileMainFragment;';
 const settingsBasePath = 'smali_classes6/o0o00o.1/o00Oo0.smali';
+const settingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali';
 const settingsClass = 'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;';
 
 async function patchedFixture(t) {
@@ -393,13 +394,54 @@ test('T10 click routing preserves both host callbacks and ends every removed men
   assert.doesNotMatch(click, /CommonCacheHybridActivity|VipExclusiveActivity|QRScanActivity|startActivity|o0ooOOo\(/);
 });
 
+test('LogPage getters and both export icons resolve against the official Settings host and resources', async () => {
+  const [source, settings, resources] = await Promise.all([
+    readFile('runtime/src/com/suda/yzune/wakeupschedule/slim/LogPage.java', 'utf8'),
+    readSmaliClass(baseline, settingsPath, settingsClass),
+    readFile(path.join(baseline, 'res/values/public.xml'), 'utf8'),
+  ]);
+  const pageOpen = source.slice(source.indexOf('static NativePage openPage('), source.indexOf('static void renderPage('));
+  const entryRow = source.slice(source.indexOf('private static Object entryRow('), source.indexOf('private static Object selectableRow('));
+  const getter = (variable) => {
+    const invocation = new RegExp(`Object ${variable} = invoke\\(ui, activity, "([a-zA-Z0-9]+)"\\)`).exec(pageOpen);
+    assert.ok(invocation, `the official host supplies the ${variable} through a zero-argument getter`);
+    return invocation[1];
+  };
+  const coordinatorType = 'Landroidx/coordinatorlayout/widget/CoordinatorLayout;';
+  const recyclerType = 'Landroidx/recyclerview/widget/RecyclerView;';
+  const coordinator = `${getter('coordinator')}()${coordinatorType}`;
+  const recycler = `${getter('recycler')}()${recyclerType}`;
+  const parent = /^\.super (L[^;]+;)$/m.exec(settings)?.[1];
+  assert.ok(parent, 'the official Settings host declares its parent class');
+  const [onCreate, layoutFactory] = await Promise.all([
+    readSmaliMethod(baseline, settingsBasePath, parent, 'public onCreate(Landroid/os/Bundle;)V'),
+    readSmaliMethod(baseline, settingsBasePath, parent, `public final o00oO0O()${coordinatorType}`),
+    readSmaliMethod(baseline, settingsBasePath, parent, `public final ${coordinator}`),
+    readSmaliMethod(baseline, settingsBasePath, parent, `public final ${recycler}`),
+  ]);
+  const afterCoordinatorGetter = onCreate.split(`invoke-virtual {p0}, ${parent}->${coordinator}`)[1];
+  assert.match(afterCoordinatorGetter ?? '', /^\s*(?:\.line \d+\s+)*move-result-object p1\s+(?:\.line \d+\s+)*invoke-virtual \{p0, p1\}, Landroidx\/appcompat\/app\/AppCompatActivity;->setContentView/,
+    'the Coordinator getter supplies the native content view in onCreate');
+  const afterRecyclerGetter = layoutFactory.split(`invoke-virtual {p0}, ${parent}->${recycler}`)[1];
+  assert.match(afterRecyclerGetter ?? '', /^\s*(?:\.line \d+\s+)*move-result-object v0\s+[\s\S]*?invoke-virtual \{v1, v0, v3\}, Landroid\/view\/ViewGroup;->addView/,
+    'the RecyclerView getter supplies the list mounted in the native Coordinator');
+
+  const toolbarDrawable = /iconButton\(activity, "([a-z0-9_]+)", "全部导出"/.exec(pageOpen)?.[1];
+  const rowDrawable = /iconButton\(context, "([a-z0-9_]+)", "导出"/.exec(entryRow)?.[1];
+  for (const drawable of [toolbarDrawable, rowDrawable]) {
+    assert.ok(drawable, 'each export action supplies a drawable name');
+    assert.match(resources, new RegExp(`<public type="drawable" name="${drawable}" id="0x[0-9a-f]+"`),
+      `${drawable} is registered in the official resource table`);
+  }
+  assert.equal(toolbarDrawable, 'ic_download_20');
+  assert.equal(rowDrawable, toolbarDrawable);
+});
+
 test('LogPage replaces only the settings list body with themed native content and readable actions', async () => {
   const source = await readFile('runtime/src/com/suda/yzune/wakeupschedule/slim/LogPage.java', 'utf8');
   const pageOpen = source.slice(source.indexOf('static NativePage openPage('), source.indexOf('static void renderPage('));
   const renderPage = source.slice(source.indexOf('static void renderPage('), source.indexOf('private static Object findDescendant('));
   const actionButton = source.slice(source.indexOf('private static Object button('), source.indexOf('@Override public int sdkInt()'));
-  assert.match(pageOpen, /invoke\(ui, activity, "o00O0O"\)[\s\S]*?invoke\(ui, activity, "o0OoOo0"\)/,
-    'the existing Coordinator and Recycler are read from the Activity');
   assert.match(pageOpen, /getChildCount[\s\S]*?APP_BAR[\s\S]*?findDescendant\(appBar, TOOLBAR, ui\)/,
     'the attached AppBar and Toolbar are found in the existing Coordinator tree');
   assert.doesNotMatch(pageOpen, /Oooooo0|AppBarLayout.{0,40}construct|MaterialToolbar.{0,40}construct|setSupportActionBar/,
@@ -414,7 +456,7 @@ test('LogPage replaces only the settings list body with themed native content an
   assert.match(pageOpen, /iconButton\(activity, "ic_outline_refresh_24", "刷新"[\s\S]*?Toolbar\$LayoutParams[\s\S]*?add\(ui, toolbar, refreshButton, toolbarParams\)/,
     'refresh is an icon on the reused Toolbar instead of a body button');
   assert.match(renderPage, /"setVisibility"[\s\S]*?detail \|\| selecting \? 8 : 0/, 'the refresh icon is hidden on the detail page and in multi-select');
-  assert.match(pageOpen, /iconButton\(activity, "ic_outline_save_alt_24", "全部导出"[\s\S]*?iconButton\(activity, "ic_outline_delete_outline_24", "删除"/,
+  assert.match(pageOpen, /iconButton\(activity, "[a-z0-9_]+", "全部导出"[\s\S]*?iconButton\(activity, "ic_outline_delete_outline_24", "删除"/,
     'export-all and delete are icons on the reused Toolbar');
   assert.doesNotMatch(renderPage, /add\(ui, page\.body, refreshButton/, 'the body has no refresh button');
   assert.match(renderPage, /entry\.fileName/, 'the detail page shows the complete file name');

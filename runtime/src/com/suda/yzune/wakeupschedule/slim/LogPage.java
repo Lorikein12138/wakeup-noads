@@ -1317,8 +1317,8 @@ public final class LogPage {
 
         static NativePage openPage(Object activity, ThemeColors colors, Runnable toolbarBack, Runnable refresh,
                                    Runnable exportAll, Runnable delete, AndroidUiCalls ui) throws Exception {
-            Object coordinator = invoke(ui, activity, "o00O0O");
-            Object recycler = invoke(ui, activity, "o0OoOo0");
+            Object coordinator = invoke(ui, activity, "o0OOO0o");
+            Object recycler = invoke(ui, activity, "o0ooOOo");
             if (coordinator == null || recycler == null || !ui.isInstance(recycler, RECYCLER)
                 || invoke(ui, recycler, "getParent") != coordinator) throw new IOException("原生页面容器不可用");
 
@@ -1367,7 +1367,7 @@ public final class LogPage {
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL });
             add(ui, toolbar, refreshButton, toolbarParams);
             // End-gravity Toolbar children stack leftwards in add order: [删除][全部导出][刷新].
-            Object exportAllButton = iconButton(activity, "ic_outline_save_alt_24", "全部导出", colors.onSurface,
+            Object exportAllButton = iconButton(activity, "ic_download_20", "全部导出", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportAllButton, exportAll);
             add(ui, toolbar, exportAllButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
@@ -1445,7 +1445,7 @@ public final class LogPage {
             Object copyButton = iconButton(context, "ic_twotone_file_copy_24", "复制", colors.secondary,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, copyButton, new Runnable() { @Override public void run() { if (controller != null) controller.copy(entry); } });
-            Object exportButton = iconButton(context, "ic_outline_save_alt_24", "导出", colors.secondary,
+            Object exportButton = iconButton(context, "ic_download_20", "导出", colors.secondary,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportButton, new Runnable() {
                 @Override public void run() { if (controller != null) controller.export(entry, cacheDirectory); }
