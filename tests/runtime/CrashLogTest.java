@@ -3918,8 +3918,8 @@ public final class CrashLogTest {
         public File getExternalFilesDir(String type) { return externalFiles; }
         public File getCacheDir() { return cache; }
         public String getPackageName() { return "io.github.wakeupnoads"; }
-        public FakeView o00O0O() { return coordinator; }
-        public FakeView o0OoOo0() { return recycler; }
+        public FakeView o0OOO0o() { return coordinator; }
+        public FakeView o0ooOOo() { return recycler; }
         public FakeView Oooooo0() {
             factoryCalls++;
             FakeView made = new FakeView("com.google.android.material.appbar.AppBarLayout");
@@ -4089,7 +4089,7 @@ public final class CrashLogTest {
                 if (!"io.github.wakeupnoads".equals(resourcePackage)) return 0;
                 if ("ic_outline_refresh_24".equals(name)) return 101;
                 if ("ic_twotone_file_copy_24".equals(name)) return 102;
-                if ("ic_outline_save_alt_24".equals(name)) return 103;
+                if ("ic_download_20".equals(name)) return 103;
                 if ("ic_outline_sticky_note_2_24".equals(name)) return 104;
                 if ("mtrl_ic_error".equals(name)) return 105;
                 if ("ic_outline_delete_outline_24".equals(name)) return 106;
@@ -4196,12 +4196,12 @@ public final class CrashLogTest {
                 if ("getPackageName".equals(method)) return activity.getPackageName();
                 if ("getResources".equals(method)) return new FakeResources(this);
                 if ("getTheme".equals(method)) return new FakeTheme(this, activity.themeId);
-                if ("o00O0O".equals(method)) {
+                if ("o0OOO0o".equals(method)) {
                     openCount++;
                     if (failOpen) throw new IOException("open /private/view-path-secret");
-                    return activity.o00O0O();
+                    return activity.o0OOO0o();
                 }
-                if ("o0OoOo0".equals(method)) return activity.o0OoOo0();
+                if ("o0ooOOo".equals(method)) return activity.o0ooOOo();
                 if ("Oooooo0".equals(method)) return activity.Oooooo0();
                 if ("setSupportActionBar".equals(method)) { activity.setSupportActionBar(args[0]); return null; }
                 if ("finish".equals(method)) { activity.finish(); return null; }

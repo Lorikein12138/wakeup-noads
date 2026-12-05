@@ -758,19 +758,62 @@ test('four global and course setting titles remain bound to their public IDs and
   }
 });
 
-test('global settings appends a read-only current-version item that calls the shared getter', async (t) => {
+test('global settings adds the read-only current version after vibration in the existing Other group', async (t) => {
   const root = await patchedFixture(t);
-  const list = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o00000o0(Ljava/util/List;)V');
+  const descriptor = 'private final o00000o0(Ljava/util/List;)V';
+  const [baseline, list, resources, strings] = await Promise.all([
+    readSmaliMethod(decoded, settingsPath, settingsClass, descriptor),
+    readSmaliMethod(root, settingsPath, settingsClass, descriptor),
+    readFile(path.join(decoded, 'res/values/public.xml'), 'utf8'),
+    readFile(path.join(decoded, 'res/values/strings.xml'), 'utf8'),
+  ]);
   const click = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o00000Oo(Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooO0o;I)V');
-  assert.equal((list.match(/0x7f130021/g) ?? []).length, 1);
-  assert.match(list, /components\/settingitem\/items\/OooO0o;-><init>\(ILjava\/lang\/String;Ljava\/util\/List;\)V/);
-  assert.match(list, /BaseApplication\$OooO00o;->OooO\(\)Ljava\/lang\/String;/);
-  // The section must be added to the caller's list (p1), not to whatever object the register held in an older baseline.
-  const listRegister = /move-object\/from16 (v\d+), p1\b/.exec(list)?.[1] ?? 'p1';
-  const sectionAdd = /invoke-interface \{(\w+), v4\}, Ljava\/util\/List;->add\(Ljava\/lang\/Object;\)Z\s+return-void\s*$/.exec(list.trimEnd().replace(/\.end method$/, '').trimEnd());
-  assert.ok(sectionAdd, 'the version section is appended immediately before return-void');
-  assert.equal(sectionAdd[1], listRegister, 'the version section is appended to the settings list parameter');
-  assert.match(click, /move\/from16 v1, p2\s+if-ne v1, v0, :slim_version_click_continue\s+return-void\s+:slim_version_click_continue/);
+  const titleId = (name, title) => {
+    const resource = new RegExp(`<public type="string" name="${name}" id="(0x[0-9a-f]+)"`).exec(resources);
+    assert.ok(resource, `${name} has a public string ID in the official baseline`);
+    assert.ok(strings.includes(title ? `<string name="${name}">${title}</string>` : `<string name="${name}" />`));
+    return resource[1];
+  };
+  const otherId = titleId('setting_background_running', '其他');
+  const vibrationId = titleId('setting_clear_vibrate', '振动反馈');
+  const currentId = titleId('about_version', '当前版本');
+  const blankId = titleId('setting_blank', '');
+  const groupConstructor = /items\/OooO0O0;-><init>\(Ljava\/util\/List;\)V/g;
+  assert.equal((list.match(groupConstructor) ?? []).length, (baseline.match(groupConstructor) ?? []).length,
+    'the current version creates no separate group');
+  assert.equal(list.split(currentId).length - 1, 1, 'the current version is constructed once');
+  const otherStart = list.indexOf(otherId);
+  const blankAnchor = `const v9, ${blankId}`;
+  const blankStart = list.indexOf(blankAnchor);
+  assert.ok(otherStart >= 0 && blankStart > otherStart);
+  const other = list.slice(otherStart, blankStart);
+  assert.match(other, /items\/OooO0OO;-><init>\(ILjava\/lang\/Boolean;\)V\s+(?:\.line \d+\s+)*invoke-interface \{v0, v2\}, Ljava\/util\/List;->add/);
+  const rows = other.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('.'));
+  const vibrationStart = rows.findIndex((line) => line.endsWith(`, ${vibrationId}`));
+  const versionStart = rows.findIndex((line) => line.endsWith(`, ${currentId}`));
+  assert.ok(vibrationStart > 0 && versionStart > vibrationStart);
+  const itemPath = 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/';
+  assert.match(rows[vibrationStart + 2], /items\/OooOO0;-><init>\(IZLjava\/lang\/String;/);
+  assert.deepEqual(rows.slice(vibrationStart + 3, versionStart), [
+    'invoke-interface {v0, v11}, Ljava/util/List;->add(Ljava/lang/Object;)Z',
+    `new-instance v3, ${itemPath}OooO0o;`,
+  ], 'the version row follows the vibration row in the official list');
+  assert.match(rows.slice(versionStart).join('\n'),
+    /BaseApplication\$OooO00o;->OooO\(\)Ljava\/lang\/String;\nmove-result-object v5\nconst\/4 v6, 0x0\ninvoke-direct \{v3, v4, v5, v6\}, .*items\/OooO0o;-><init>\(ILjava\/lang\/String;Ljava\/util\/List;\)V/);
+  const versionAdd = rows.indexOf('invoke-interface {v0, v3}, Ljava/util/List;->add(Ljava/lang/Object;)Z');
+  assert.ok(versionAdd > versionStart);
+  assert.deepEqual(rows.slice(versionAdd + 1), [
+    `new-instance v2, ${itemPath}OooO0O0;`,
+    `invoke-direct {v2, v0}, ${itemPath}OooO0O0;-><init>(Ljava/util/List;)V`,
+    'invoke-interface {v7, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z',
+    'new-instance v0, Ljava/util/ArrayList;',
+    'invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V',
+    `new-instance v8, ${itemPath}OooOOO0;`,
+    'const/16 v13, 0xc',
+    'const/4 v14, 0x0',
+  ], 'the version row is the last item before the same list is wrapped and the placeholder group begins');
+  assert.equal(list.slice(blankStart), baseline.slice(baseline.indexOf(blankAnchor)), 'the final placeholder group stays byte-for-byte original');
+  assert.match(click, new RegExp(`const v0, ${currentId}\\s+move/from16 v1, p2\\s+if-ne v1, v0, :slim_version_click_continue\\s+return-void\\s+:slim_version_click_continue`));
   assert.doesNotMatch(click.slice(0, click.indexOf(':slim_version_click_continue')), /startActivity|invoke-interface .*RequestQueue|SharedPreferences;->edit/);
 });
 
