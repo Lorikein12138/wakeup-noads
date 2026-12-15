@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "baseline": {
-    "versionName": "6.8.0",
-    "versionCode": 570,
-    "path": "baseline/wakeup-v6.8.0.apk",
-    "sha256": "2750529F77597B2603EB86374B709DB8CC2B03064912461563CBDA2C86BD39DA"
+    "versionName": "6.8.2",
+    "versionCode": 572,
+    "path": "baseline/wakeup-v6.8.2.apk",
+    "sha256": "980767F5052BF4A61D7DBA12A063BDD55985DF86AD36825F8DFFAE23DBC3F9AD"
   },
   "dexRelocations": [
     {
