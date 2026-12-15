@@ -107,7 +107,7 @@ pwsh scripts/test.ps1 -Suite <套件名> -NodePath <node.exe 路径> -JavaHome <
 
 PR 以 squash 方式合并。合并提交只写一行标题，在当前合规的 PR 标题末尾追加 `(#实际编号)`。有多个 PR 等待合入 `main` 时，按实际 PR 编号从小到大逐个合并。
 
-`main` 更新后，三项 `CI` 检查在该次推送的实际提交 SHA 上重新运行。空白检查比较推送前后的 `main` 提交。依赖基线 APK 的构建和教务保护在本机验证。
+三项代码检查仅在上述 PR 事件中运行。依赖基线 APK 的构建和教务保护在本机验证。
 
 可用的套件名见 `scripts/test.ps1` 的 `-Suite` 参数。
 
