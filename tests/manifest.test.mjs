@@ -14,6 +14,7 @@ const mainStyleFragment = 'Lcom/suda/yzune/wakeupschedule/schedulesettings/pages
 const scheduleClassFiles = new Map([
   ...['ScheduleMainFragment', 'ScheduleMainFragment$OooO', 'o0O00000'].map((name) => [name, `${schedulePath}/${name}.smali`]),
   ['MainStyleFragment', `smali_classes6/${mainStyleFragment.slice(1, -1)}.smali`],
+  ['SchedulePopup', 'smali_classes6/o0o00ooo.7/o000000$OooO0O0.smali'],
 ]);
 const scheduleFiles = [...scheduleClassFiles.values()];
 
@@ -125,7 +126,7 @@ test('T15 schedule menu and VIP handlers do not reference closed components in t
 
   const classes = new Map();
   const fragment = `L${schedulePackage}/ScheduleMainFragment;`;
-  const bannerClick = `o00O0OOO(Lcom/suda/yzune/wakeupschedule/promotion/data/dto/Bannerconf$HomeSourceBanner;${fragment}Landroid/view/View;)Lkotlin/Unit;`;
+  const bannerClick = `o00O0(Lcom/suda/yzune/wakeupschedule/promotion/data/dto/Bannerconf$HomeSourceBanner;${fragment}Landroid/view/View;)Lkotlin/Unit;`;
   for (const [className, file] of scheduleClassFiles) {
     const source = await readFile(path.join(root, file), 'utf8');
     assert.doesNotMatch(source, /vip-wakeup\/page\/cashier|wakeup-core\/page\/pages\/widget\/index/);
@@ -150,23 +151,24 @@ test('T15 schedule menu and VIP handlers do not reference closed components in t
   const instructions = ({ source }) => source.split('\n')
     .map((line) => line.trim().replace(/\s+#.*$/, ''))
     .filter((line) => line && !line.startsWith('.line ') && !line.startsWith('#')).join('\n');
-  const contact = instructions(method('ScheduleMainFragment', `o00Oo0O(${fragment})Lkotlin/Unit;`));
+  const contact = instructions(method('ScheduleMainFragment', `o00OOOOo(${fragment})Lkotlin/Unit;`));
   assert.match(contact, /"https:\/\/www\.wakeup\.fun\/contact\.html"/);
   assert.match(contact, /Landroid\/net\/Uri;->parse\(Ljava\/lang\/String;\)Landroid\/net\/Uri;/);
   assert.match(contact, /"android\.intent\.action\.VIEW"/);
   assert.match(contact, /Landroid\/content\/Intent;-><init>\(Ljava\/lang\/String;Landroid\/net\/Uri;\)V/);
   assert.match(contact, /(:\w+)\ninvoke-virtual .*->startActivity\(Landroid\/content\/Intent;\)V\n(:\w+)\n\.catch Landroid\/content\/ActivityNotFoundException; \{\1 \.\. \2\}/);
 
-  const widget = method('ScheduleMainFragment', `o00Oo00(${fragment})Lkotlin/Unit;`);
+  const widget = method('ScheduleMainFragment', `o00OOO(${fragment})Lkotlin/Unit;`);
   assert.match(widget.canonicalBody, /sget-object v0, Lkotlin\/Unit;->INSTANCE:Lkotlin\/Unit;\nreturn-object v0$/);
   for (const descriptor of [
-    `o00oOoO0(${fragment}Landroidx/fragment/app/FragmentActivity;Landroid/view/View;)V`,
-    'o00o0OO()V',
-    'o00oo000()V',
+    `o00oO0O0(${fragment}Landroidx/fragment/app/FragmentActivity;Landroid/view/View;)V`,
+    'oo00oO()V',
+    'o00o0Ooo()V',
   ]) {
     assert.match(method('ScheduleMainFragment', descriptor).canonicalBody, /^\.locals 0\nreturn-void$/);
   }
-  assert.match(method('ScheduleMainFragment$OooO', 'OooO0o0()V').canonicalBody, /^\.locals 0\nreturn-void$/);
+  assert.match(method('SchedulePopup', 'OooOOOo(Lo0o00ooo/o000000;)Lkotlin/Unit;').canonicalBody,
+    /^\.locals 0\nsget-object p0, Lkotlin\/Unit;->INSTANCE:Lkotlin\/Unit;\nreturn-object p0$/);
   // The VIP skin prompt's "去开通" button would otherwise open the closed cashier (from=skin1).
   assert.match(method('MainStyleFragment',
     `o0000OoO(Landroidx/fragment/app/FragmentActivity;${mainStyleFragment}Landroid/view/View;)V`).canonicalBody,
@@ -178,11 +180,11 @@ test('T15 schedule menu and VIP handlers do not reference closed components in t
   const [, gone, visible] = visibility;
   assert.ok(item.includes([
     'invoke-virtual {v0, p1}, Landroid/view/View;->setId(I)V',
-    'const v1, 0x7f090770',
+    'const v1, 0x7f09076c',
     `if-eq p1, v1, ${gone}`,
-    'const v1, 0x7f090772',
+    'const v1, 0x7f09076e',
     `if-eq p1, v1, ${gone}`,
-    'const v1, 0x7f090773',
+    'const v1, 0x7f09076f',
     `if-ne p1, v1, ${visible}`,
     gone,
   ].join('\n')), 'only the widget, night mode and simple mode IDs enter the GONE branch');
@@ -190,8 +192,8 @@ test('T15 schedule menu and VIP handlers do not reference closed components in t
   // The zero-width, reciprocal chains let ConstraintLayout redistribute each row among visible items.
   // The lifecycle and membership checks still run their upstream branches.
   for (const [className, descriptors] of [
-    ['o0O00000', ['<init>(Landroid/content/Context;)V', 'OooOo0(Z)V', 'OooOo00(Z)V']],
-    ['ScheduleMainFragment', ['onResume()V', 'o00O00o()V', 'o00O00oO()V']],
+    ['o0O00000', ['<init>(Landroid/content/Context;)V', 'OooOo00(Z)V', 'OooOOoo(Z)V']],
+    ['ScheduleMainFragment', ['onResume()V', 'o00O000()V', 'o00O000o()V']],
   ]) {
     const file = `${schedulePath}/${className}.smali`;
     const original = parseSmaliClassStructure(await readFile(path.join(baseline, file), 'utf8'), file);

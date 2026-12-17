@@ -8,8 +8,8 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const files = [
-  'res/layout/import_schedule_popup_window.xml',
-  'smali_classes6/o0Ooooo0.9/o0O0ooO.smali',
+  'res/layout/gl.xml',
+  'smali_classes6/o0o000o0.1/OooO.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
 ];
@@ -42,27 +42,27 @@ test('import menu retains and binds only the three reviewed rows', async (t) => 
     assert.ok(row?.includes('android:visibility="gone"'), id);
   }
   assert.ok(!ids.includes('import_dialog_from_html') && !ids.includes('import_dialog_from_backup'));
-  const binding = await readSmaliMethod(root, files[1], 'Lo0Ooooo0/o0O0ooO;', 'public OooO0o0()V');
-  const boundIds = [...binding.matchAll(/^\s*const\s+v\d+,\s*((?:0x7f0903be|0x7f0903bf|0x7f0903c0))\s*$/gm)].map((match) => match[1]);
-  assert.deepEqual(boundIds, ['0x7f0903be', '0x7f0903bf', '0x7f0903c0']);
+  const binding = await readSmaliMethod(root, files[1], 'Lo0o000o0/OooO;', 'public OooO0o0()V');
+  const boundIds = [...binding.matchAll(/^\s*const\s+v\d+,\s*((?:0x7f0903bb|0x7f0903bc|0x7f0903bd))\s*$/gm)].map((match) => match[1]);
+  assert.deepEqual(boundIds, ['0x7f0903bb', '0x7f0903bc', '0x7f0903bd']);
   assert.ok(binding.lastIndexOf('return-void') > binding.lastIndexOf('setOnClickListener('), 'listeners are bound before the method returns');
   assert.equal((binding.match(/setOnClickListener\(Landroid\/view\/View\$OnClickListener;\)V/g) ?? []).length, 3);
 });
 
 test('removed share-code and apply IDs return before the import dispatcher', async (t) => {
   const root = await patchedFixture(t);
-  const route = await readSmaliMethod(root, files[2], 'Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;', 'public static final o00OoO0o(Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;Landroid/content/Context;ZLjava/lang/Integer;)Lkotlin/Unit;');
+  const route = await readSmaliMethod(root, files[2], 'Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;', 'public static final o00OOooO(Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;Landroid/content/Context;ZLjava/lang/Integer;)Lkotlin/Unit;');
   const returnDefinition = route.indexOf('\n    :slim_import_removed\n');
   const continueDefinition = route.indexOf('\n    :slim_import_continue\n');
   assert.ok(returnDefinition >= 0 && continueDefinition > returnDefinition);
   const guard = route.slice(route.indexOf('if-eqz p3, :slim_import_continue'), continueDefinition);
-  assert.match(guard, /invoke-virtual \{p3\}, Ljava\/lang\/Integer;->intValue\(\)I[\s\S]*?0x7f0903c1[\s\S]*?if-eq v0, v1, :slim_import_removed[\s\S]*?0x7f0903b8[\s\S]*?if-ne v0, v1, :slim_import_continue/);
+  assert.match(guard, /invoke-virtual \{p3\}, Ljava\/lang\/Integer;->intValue\(\)I[\s\S]*?0x7f0903be[\s\S]*?if-eq v0, v1, :slim_import_removed[\s\S]*?0x7f0903b5[\s\S]*?if-ne v0, v1, :slim_import_continue/);
   assert.match(route.slice(returnDefinition, continueDefinition), /sget-object v0, Lkotlin\/Unit;->INSTANCE:Lkotlin\/Unit;[\s\S]*?return-object v0/);
   const retainedRoutes = route.slice(continueDefinition);
   assert.match(retainedRoutes, /ScheduleImportEntry;->FILE:/);
   assert.match(retainedRoutes, /ScheduleImportEntry;->IMAGE:/);
   assert.match(retainedRoutes, /->createExcelIntent\(/);
-  assert.match(retainedRoutes, /0x7f0903be/);
+  assert.match(retainedRoutes, /0x7f0903bb/);
 });
 
 test('ScheduleImportLoginActivity saved-state import_type guard is part of the patch set', async () => {

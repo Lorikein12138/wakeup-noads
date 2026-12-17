@@ -11,7 +11,7 @@ import com.suda.yzune.wakeupschedule.scheduleimport.pages.login.ScheduleImportLo
 import com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1;
 import com.suda.yzune.wakeupschedule.schedule_import.WebViewLoginFragment;
 import com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2;
-import o0oOoO0.OooOo00;
+import o0oOoo.o000O0o;
 
 public final class SlimNetworkPolicyTest {
     private static final String SCHOOL = SlimNetworkPolicy.SCHOOL_LIST_CLASS;
@@ -158,10 +158,10 @@ public final class SlimNetworkPolicyTest {
         ScheduleImportFragmentV2 owner = new ScheduleImportFragmentV2();
         Object currentView = new Object();
         owner.activity = activity;
-        owner.o00OOoo = currentView;
+        owner.o00OOooO = currentView;
         check(SlimNetworkPolicy.bindCurrentWebView(owner, currentView), "v2 view creation records the current WebView before bridge actions");
 
-        OooOo00 input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=1");
+        o000O0o input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=1");
         check(SlimNetworkPolicy.registerV2BridgeInput(input, owner, activity, currentView, input.toString()),
             "production v2 adapter accepts the exact attached ScheduleImportLoginActivity and current WebView");
         check(SlimNetworkPolicy.ownerFor(SlimNetworkPolicy.parentFor(input)) == owner,
@@ -170,7 +170,7 @@ public final class SlimNetworkPolicyTest {
             "same raw input cannot be registered twice");
         check(SlimNetworkPolicy.revokeOwner(owner) == 1, "view teardown revokes the production adapter permit");
 
-        OooOo00 stale = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=2");
+        o000O0o stale = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=2");
         check(SlimNetworkPolicy.registerV2BridgeInput(stale, owner, activity, new Object(), stale.toString()) == false,
             "a WebView other than the Fragment's current field is rejected");
         activity.destroyed = true;
@@ -193,9 +193,9 @@ public final class SlimNetworkPolicyTest {
         ScheduleImportFragmentV1 owner = new ScheduleImportFragmentV1();
         Object currentView = new Object();
         owner.activity = activity;
-        owner.o00OOoo = currentView;
+        owner.o00OOooO = currentView;
         check(SlimNetworkPolicy.bindCurrentWebView(owner, currentView), "DX view creation records the current WebView before iframe actions");
-        OooOo00 input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=dx");
+        o000O0o input = newRawInput("https://api.wakeup.fun/wakeup/script/parse?step=dx");
         check(SlimNetworkPolicy.registerDxBridgeInput(input, owner, activity, currentView, input.toString()),
             "production DX adapter accepts the current iframe bridge owner and view");
         check(SlimNetworkPolicy.parentFor(input) != null, "DX request receives an owner-bound parent identity");
@@ -319,7 +319,7 @@ public final class SlimNetworkPolicyTest {
         ScheduleImportLoginActivity activity = new ScheduleImportLoginActivity();
         ScheduleImportFragmentV2 parser = new ScheduleImportFragmentV2();
         parser.activity = activity;
-        parser.o00OOoo = new Object();
+        parser.o00OOooO = new Object();
         ScriptEnpluginBean.Input plugin = new ScriptEnpluginBean.Input("index", "node-course-parser");
         SlimNetworkPolicy.ParentToken parent = SlimNetworkPolicy.registerKnownTeachingStaticInput(
             plugin, parser, SlimNetworkPolicy.SOURCE_V2);
@@ -331,20 +331,20 @@ public final class SlimNetworkPolicyTest {
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
             new ScriptEnpluginBean.Input("index", "node-course-parser"), new Object(), SlimNetworkPolicy.SOURCE_V2) == null,
             "a static path match without the concrete teaching owner is insufficient");
-        Object oldView = parser.o00OOoo;
+        Object oldView = parser.o00OOooO;
         check(SlimNetworkPolicy.revokeOwner(parser) == 1, "static plugin owner teardown removes its permit");
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
             new ScriptEnpluginBean.Input("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_V2) == null,
             "the destroyed view cannot re-register itself before recreation");
-        parser.o00OOoo = new Object();
+        parser.o00OOooO = new Object();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
             new ScriptEnpluginBean.Input("index", "node-course-parser"), parser, SlimNetworkPolicy.SOURCE_V2) != null,
             "a recreated Fragment view can register its new WebView identity");
-        check(parser.o00OOoo != oldView, "recreation uses a fresh WebView object");
+        check(parser.o00OOooO != oldView, "recreation uses a fresh WebView object");
 
         WebViewLoginFragment legacy = new WebViewLoginFragment();
         legacy.activity = activity;
-        legacy.o00OOoo = new Object();
+        legacy.o00OOooO = new Object();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
             new ScriptEnpluginBean.Input("index", "table-image-export"), legacy, "legacy-parser-webview") == null,
             "the former WebView owner is refused even while attached to an active import activity");
@@ -355,7 +355,7 @@ public final class SlimNetworkPolicyTest {
         ScheduleImportFragmentV2 detached = new ScheduleImportFragmentV2();
         detached.activity = activity;
         detached.added = false;
-        detached.o00OOoo = new Object();
+        detached.o00OOooO = new Object();
         check(SlimNetworkPolicy.registerKnownTeachingStaticInput(
             new ScriptEnpluginBean.Input("index", "node-course-parser"), detached, SlimNetworkPolicy.SOURCE_V2) == null,
             "detached Fragment cannot register a static script permit");
@@ -482,8 +482,8 @@ public final class SlimNetworkPolicyTest {
         return SlimNetworkPolicy.registerDynamic(request, owner, view, view, url, source, true, true, false);
     }
 
-    private static OooOo00 newRawInput(String url) {
-        return new OooOo00(url, Collections.<String, String>emptyMap(), 1, Object.class);
+    private static o000O0o newRawInput(String url) {
+        return new o000O0o(url, Collections.<String, String>emptyMap(), 1, Object.class);
     }
 
     private static void check(boolean condition, String message) {

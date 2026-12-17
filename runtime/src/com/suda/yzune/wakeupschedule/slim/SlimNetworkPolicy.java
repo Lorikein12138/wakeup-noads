@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class SlimNetworkPolicy {
     public static final String SCHOOL_LIST_CLASS = "Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/SchoolListBean$Input;";
     public static final String SCRIPT_PLUGIN_CLASS = "Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/ScriptEnpluginBean$Input;";
-    public static final String RAW_BRIDGE_CLASS = "Lo0oOoO0/OooOo00;";
+    public static final String RAW_BRIDGE_CLASS = "Lo0oOoo/o000O0o;";
     public static final String HTTP_CURRENCY_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/networking/data/dto/HttpCurrencyRequest$OooO00o;";
     public static final String DX_HTTP_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/networking/data/dto/HybridHttpCurrencyRequest$OooO00o;";
     public static final String API_HOST = "api.wakeup.fun";
@@ -185,7 +185,7 @@ public final class SlimNetworkPolicy {
         if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2".equals(owner.getClass().getName())) return false;
         if (!isActiveParser(owner, activity)) return false;
         try {
-            Field currentView = owner.getClass().getField("o00OOoo");
+            Field currentView = owner.getClass().getField("o00OOooO");
             if (currentView.get(owner) != webView || !url.equals(input.toString())) return false;
             WeakReference<Object> boundView = CURRENT_WEBVIEWS.get(new IdentityWeakReference(owner, null));
             if (boundView == null || boundView.get() != webView || REVOKED_OWNERS.containsKey(new IdentityWeakReference(owner, null))) return false;
@@ -209,7 +209,7 @@ public final class SlimNetworkPolicy {
         if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName())) return false;
         if (!isActiveParser(owner, activity)) return false;
         try {
-            Field currentView = owner.getClass().getField("o00OOoo");
+            Field currentView = owner.getClass().getField("o00OOooO");
             if (currentView.get(owner) != webView || !url.equals(input.toString())) return false;
             WeakReference<Object> boundView = CURRENT_WEBVIEWS.get(new IdentityWeakReference(owner, null));
             if (boundView == null || boundView.get() != webView || REVOKED_OWNERS.containsKey(new IdentityWeakReference(owner, null))) return false;
@@ -232,7 +232,7 @@ public final class SlimNetworkPolicy {
         if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName())
             || !isActiveParser(owner, activity) || !url.equals(input.toString())) return false;
         try {
-            Field currentView = owner.getClass().getField("o00OOoo");
+            Field currentView = owner.getClass().getField("o00OOooO");
             Object webView = currentView.get(owner);
             WeakReference<Object> boundView = CURRENT_WEBVIEWS.get(new IdentityWeakReference(owner, null));
             if (webView == null || boundView == null || boundView.get() != webView
@@ -268,7 +268,7 @@ public final class SlimNetworkPolicy {
         Object webView;
         try {
             activity = owner.getClass().getMethod("getActivity").invoke(owner);
-            Field currentView = owner.getClass().getField("o00OOoo");
+            Field currentView = owner.getClass().getField("o00OOooO");
             webView = currentView.get(owner);
             if (webView == null || !isActiveParser(owner, activity)) return null;
         } catch (ReflectiveOperationException | RuntimeException exception) {
@@ -293,7 +293,7 @@ public final class SlimNetworkPolicy {
     private static Object reflectedCurrentWebView(Object owner) {
         if (owner == null) return null;
         try {
-            return owner.getClass().getField("o00OOoo").get(owner);
+            return owner.getClass().getField("o00OOooO").get(owner);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             return null;
         }

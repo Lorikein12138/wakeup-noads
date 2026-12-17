@@ -8,8 +8,8 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const files = [
-  'res/layout/share_schedule_popup_window.xml',
-  'smali_classes6/o0Ooooo0.9/o00oOoo.smali',
+  'res/layout/jv.xml',
+  'smali_classes6/o0o000o0.1/OooOO0.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment.smali',
 ];
 
@@ -35,7 +35,7 @@ test('export menu and click binding retain only local iCalendar', async (t) => {
   const root = await patchedFixture(t);
   const xml = await readFile(path.join(root, files[0]), 'utf8');
   assert.deepEqual([...xml.matchAll(/android:id="@id\/([^"]+)"/g)].map((match) => match[1]), ['export_as_cal_file']);
-  const binding = await readSmaliMethod(root, files[1], 'Lo0Ooooo0/o00oOoo;', 'public OooO0o0()V');
+  const binding = await readSmaliMethod(root, files[1], 'Lo0o000o0/OooOO0;', 'public OooO0o0()V');
   const boundIds = [...binding.matchAll(/^\s*const\s+v\d+,\s*(0x7f090[0-9a-f]{3})\s*$/gm)].map((match) => match[1]);
   assert.deepEqual(boundIds, ['0x7f09027f']);
   assert.ok(binding.indexOf('return-void') > binding.lastIndexOf('setOnClickListener('), 'listeners are bound before the method returns');
@@ -44,7 +44,7 @@ test('export menu and click binding retain only local iCalendar', async (t) => {
 
 test('removed share routes return before online helper or viewmodel calls while iCalendar export remains', async (t) => {
   const root = await patchedFixture(t);
-  const route = await readSmaliMethod(root, files[2], 'Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;', 'public static final o0oOO(Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;Landroid/content/Context;Ljava/lang/Integer;)Lkotlin/Unit;');
+  const route = await readSmaliMethod(root, files[2], 'Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;', 'public static final o00Oo0oo(Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;Landroid/content/Context;Ljava/lang/Integer;)Lkotlin/Unit;');
   const continueDefinition = route.indexOf('\n    :slim_share_continue\n');
   assert.ok(continueDefinition >= 0);
   const guard = route.slice(route.indexOf('if-eqz p2, :slim_share_continue'), continueDefinition);
@@ -54,8 +54,8 @@ test('removed share routes return before online helper or viewmodel calls while 
   const returnDefinition = route.indexOf('\n    :slim_share_removed\n');
   assert.match(route.slice(returnDefinition, continueDefinition), /return-object v0/);
   const continuingRoutes = route.slice(continueDefinition);
-  assert.match(continuingRoutes, /0x7f09027f[\s\S]*o00OoO00\(Lkotlin\/Lazy;\)Ljava\/lang\/String;[\s\S]*o00O0OOo\(Ljava\/lang\/String;\)V/);
-  const onlineShare = route.indexOf('Lo0o00OOO/Oooo0;->OooO00o(Landroidx/fragment/app/FragmentActivity;)V');
+  assert.match(continuingRoutes, /0x7f09027f[\s\S]*o00Oo\(Lkotlin\/Lazy;\)Ljava\/lang\/String;[\s\S]*o00O0O00\(Ljava\/lang\/String;\)V/);
+  const onlineShare = route.indexOf('Lo0o00oOO/o0Oo0oo;->OooO00o(Landroidx/fragment/app/FragmentActivity;)V');
   const onlineRefresh = route.indexOf('ScheduleViewModel;->o000OOo(Landroid/content/Context;)Lkotlinx/coroutines/o00O0OO;');
   assert.ok(onlineShare > continueDefinition && onlineRefresh > continueDefinition,
     'removed online operations remain after the early-return guard for other route inputs');

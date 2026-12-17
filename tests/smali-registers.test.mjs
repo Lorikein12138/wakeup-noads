@@ -80,7 +80,7 @@ test('the checker rejects the cold-start integer log-tag mutation at the SplashA
   await applyPatchSpec({ root, specPath });
   const findings = await introducedErrors(root, [splashPath]);
   assert.equal(findings.length, 1);
-  assert.match(findings[0], /public final o0OO00O\(\)V/);
+  assert.match(findings[0], /public final o0ooOoO\(\)V/);
   assert.ok(findings[0].includes('v3 is int, expected reference Ljava/lang/String;'), findings[0]);
   assert.ok(findings[0].includes('invoke-static {v3, v0}'), findings[0]);
 });

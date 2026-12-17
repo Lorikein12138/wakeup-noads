@@ -9,15 +9,15 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const files = [
-  'smali_classes6/o0OoO0/o00O0O.smali',
-  'smali_classes5/o0oOoooo.8/o0OOO0OO.smali',
+  'smali_classes6/o0OoOO.2/o000oOoO.smali',
+  'smali_classes6/o0oo0O0.1/Oooo0.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ParserCacheHybridWebView.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
   'smali_classes3/com/baidu/homework/common/ui/widget/HybridWebView.smali',
   'smali_classes6/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali',
-  'smali_classes7/com/zuoyebang/hybrid/stat/HybridStateObserverManager.smali',
+  'smali_classes6/com/zuoyebang/hybrid/stat/HybridStateObserverManager.smali',
 ];
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 
@@ -41,16 +41,16 @@ async function patchedFixture(t) {
 
 test('Hybrid keeps local provider registration while removing statistics observer', async (t) => {
   const root = await patchedFixture(t);
-  const method = await readSmaliMethod(root, files[0], 'Lo0OoO0/o00O0O;', 'public final OooOOOo()V');
+  const method = await readSmaliMethod(root, files[0], 'Lo0OoOO/o000oOoO;', 'public final OooOOoo()V');
   assert.match(method, /const-string v2, "html"/);
-  assert.match(method, /Lo0Oo0OOo\/o00000O;-><init>\(Landroid\/app\/Application;\)V/);
-  assert.match(method, /Lo0oo0000\/OooO0OO;->OooO0O0\(Lo0oo0000\/OooO0o;\)V/);
+  assert.match(method, /Lo0Oo0oo0\/o0OOO0o;-><init>\(Landroid\/app\/Application;\)V/);
+  assert.match(method, /Lo0oo0O0O\/o00oO0o;->OooO0O0\(Lo0oo0O0O\/o0ooOOo;\)V/);
   assert.doesNotMatch(method, /HybridStateObserverManager/);
 });
 
 test('Hybrid keeps cache and local plugin initialization without remote module or AB calls', async (t) => {
   const root = await patchedFixture(t);
-  const method = await readSmaliMethod(root, files[1], 'Lo0oOoooo/o0OOO0OO;', 'public final OooO0Oo()V');
+  const method = await readSmaliMethod(root, files[1], 'Lo0oo0O0/Oooo0;', 'public final OooO0Oo()V');
   assert.match(method, /HYBRID_OPEN_CACHE_SWITCH/);
   assert.match(method, /Lcom\/zuoyebang\/common\/OooO00o;->OooO0o\(\)V/);
   assert.match(method, /->OooO0OO\(\)V/);
@@ -64,7 +64,7 @@ test('the three teaching WebActions, ParserCacheHybridWebView, and school Cookie
   const actionMethods = parser.split(/(?=^\.method )/m).filter((block) =>
     ['wakeup_scheduleParseFinished', 'wakeup_loadAndExecuteJs', 'wakeup_getLatestRequest']
       .every((action) => block.includes(action)));
-  assert.equal(actionMethods.length, 1, 'the real 6.8.0 V2 parser method contains all three teaching WebActions');
+  assert.equal(actionMethods.length, 1, 'the real 6.9.0 V2 parser method contains all three teaching WebActions');
   for (const action of ['wakeup_scheduleParseFinished', 'wakeup_loadAndExecuteJs', 'wakeup_getLatestRequest']) {
     assert.match(actionMethods[0], new RegExp(action));
   }

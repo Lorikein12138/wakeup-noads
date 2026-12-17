@@ -134,7 +134,7 @@ public final class TeachingBootstrap {
                 try {
                     ClassLoader loader = TeachingBootstrap.class.getClassLoader();
                     Class<?> contextType = Class.forName("android.content.Context", false, loader);
-                    Class<?> inputType = Class.forName("o000oo00.OooO0OO", false, loader);
+                    Class<?> inputType = Class.forName("o000oooo.o0O0O00", false, loader);
                     Class<?> successType = Class.forName("com.baidu.homework.common.net.OooOo00$Oooo0", false, loader);
                     Class<?> errorType = Class.forName("com.baidu.homework.common.net.OooOo00$OooOo00", false, loader);
                     Method method = owner.getClass().getMethod("o00oOoo", contextType, boolean.class, inputType, successType, errorType);
@@ -313,7 +313,7 @@ public final class TeachingBootstrap {
                 if (context == null) return false;
                 Class<?> contextType = Class.forName("android.content.Context", false,
                     TeachingBootstrap.class.getClassLoader());
-                Method privacyGate = classFor("o0Ooo00o.OooOOOO")
+                Method privacyGate = classFor("o0Ooo0oo.o000O0O0")
                     .getMethod("OooO0Oo", contextType);
                 Object result = privacyGate.invoke(null, context);
                 return Boolean.TRUE.equals(result);
@@ -364,7 +364,7 @@ public final class TeachingBootstrap {
 
         @Override public int actualVersionCode() {
             try {
-                Object value = invokeStatic("o000o0O0.OooOO0O", "OooOO0");
+                Object value = invokeStatic("o000oo0O.o0OoOo0", "OooOO0");
                 return value instanceof Number ? ((Number) value).intValue() : 0;
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 return 0;
@@ -373,7 +373,7 @@ public final class TeachingBootstrap {
 
         @Override public boolean isBaseutilReady() {
             try {
-                return Boolean.TRUE.equals(invokeStatic("o0oOOooo.o0O0OOO0", "OooO0oO"));
+                return Boolean.TRUE.equals(invokeStatic("o0oOoO.o000OO", "OooO0oO"));
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 return false;
             }
@@ -381,7 +381,7 @@ public final class TeachingBootstrap {
 
         @Override public boolean initializeOrRebindBaseutil() {
             try {
-                return Boolean.TRUE.equals(invokeStatic("o0oOOooo.o0O0OOO0", "OooO0o"));
+                return Boolean.TRUE.equals(invokeStatic("o0oOoO.o000OO", "OooO0o"));
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 throw new IllegalStateException("baseutil initialization failed", exception);
             }
@@ -389,7 +389,7 @@ public final class TeachingBootstrap {
 
         @Override public boolean hasVersionCodeSeededKey(int versionCode) {
             try {
-                Object key = classFor("o0oOOooo.o0O0OOO0")
+                Object key = classFor("o0oOoO.o000OO")
                     .getMethod("OooO0O0", String.class).invoke(null, String.valueOf(versionCode));
                 return isUsableVersionKey(key);
             } catch (ReflectiveOperationException | RuntimeException exception) {
