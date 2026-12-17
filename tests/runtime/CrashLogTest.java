@@ -3918,8 +3918,8 @@ public final class CrashLogTest {
         public File getExternalFilesDir(String type) { return externalFiles; }
         public File getCacheDir() { return cache; }
         public String getPackageName() { return "io.github.wakeupnoads"; }
-        public FakeView o0OOO0o() { return coordinator; }
-        public FakeView o0ooOOo() { return recycler; }
+        public FakeView o0ooOO0() { return coordinator; }
+        public FakeView o00oO0o() { return recycler; }
         public FakeView Oooooo0() {
             factoryCalls++;
             FakeView made = new FakeView("com.google.android.material.appbar.AppBarLayout");
@@ -4087,12 +4087,12 @@ public final class CrashLogTest {
             if ("drawable".equals(type)) {
                 calls.drawables.add(resourcePackage + ":" + name);
                 if (!"io.github.wakeupnoads".equals(resourcePackage)) return 0;
-                if ("ic_outline_refresh_24".equals(name)) return 101;
-                if ("ic_twotone_file_copy_24".equals(name)) return 102;
-                if ("ic_download_20".equals(name)) return 103;
-                if ("ic_outline_sticky_note_2_24".equals(name)) return 104;
-                if ("mtrl_ic_error".equals(name)) return 105;
-                if ("ic_outline_delete_outline_24".equals(name)) return 106;
+                if ("gt".equals(name)) return 101;
+                if ("av".equals(name)) return 102;
+                if ("g2".equals(name)) return 103;
+                if ("fs".equals(name)) return 104;
+                if ("iq".equals(name)) return 105;
+                if ("gm".equals(name)) return 106;
                 return 0;
             }
             if (!"attr".equals(type)) return 0;
@@ -4196,12 +4196,12 @@ public final class CrashLogTest {
                 if ("getPackageName".equals(method)) return activity.getPackageName();
                 if ("getResources".equals(method)) return new FakeResources(this);
                 if ("getTheme".equals(method)) return new FakeTheme(this, activity.themeId);
-                if ("o0OOO0o".equals(method)) {
+                if ("o0ooOO0".equals(method)) {
                     openCount++;
                     if (failOpen) throw new IOException("open /private/view-path-secret");
-                    return activity.o0OOO0o();
+                    return activity.o0ooOO0();
                 }
-                if ("o0ooOOo".equals(method)) return activity.o0ooOOo();
+                if ("o00oO0o".equals(method)) return activity.o00oO0o();
                 if ("Oooooo0".equals(method)) return activity.Oooooo0();
                 if ("setSupportActionBar".equals(method)) { activity.setSupportActionBar(args[0]); return null; }
                 if ("finish".equals(method)) { activity.finish(); return null; }

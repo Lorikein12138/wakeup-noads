@@ -8,9 +8,9 @@ import { readSmaliClass, readSmaliMethod } from './smali-helpers.mjs';
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const fragmentPath = 'smali_classes6/com/suda/yzune/wakeupschedule/profile/pages/main/ProfileMainFragment.smali';
-const layoutPath = 'res/layout/fragment_mine_tab_content_view_new.xml';
+const layoutPath = 'res/layout/g1.xml';
 const fragmentClass = 'Lcom/suda/yzune/wakeupschedule/profile/pages/main/ProfileMainFragment;';
-const settingsBasePath = 'smali_classes6/o0o00o.1/o00Oo0.smali';
+const settingsBasePath = 'smali_classes6/o0o0O00o.1/o00O0O.smali';
 const settingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali';
 const settingsClass = 'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;';
 
@@ -21,8 +21,8 @@ async function patchedFixture(t) {
   const fullSpec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const operations = fullSpec.operations.filter((operation) => operation.id.startsWith('T10-E')
     || operation.id.startsWith('T35-E55-') || operation.id === 'T34-E55-settings-viewport-clip');
-  assert.equal(operations.length, 22, 'the XML, lifecycle/listener patches, four SettingsActivity log operations, and revised inset operation are present');
-  assert.equal(operations.filter((operation) => operation.id.startsWith('T35-E55-')).length, 4);
+  assert.equal(operations.length, 23, 'the XML, lifecycle/listener patches, five SettingsActivity log operations, and revised inset operation are present');
+  assert.equal(operations.filter((operation) => operation.id.startsWith('T35-E55-')).length, 5);
   const targets = new Set([...operations.map((operation) => operation.relativePath), fragmentPath, layoutPath, settingsBasePath]);
   for (const relative of targets) {
     const target = path.join(root, relative);
@@ -119,11 +119,44 @@ function executeSettingsSmali(source, descriptor, args, world) {
     if (owner === 'Landroidx/core/view/WindowInsetsControllerCompat;') return undefined;
     if (owner === 'Lkotlin/jvm/internal/Intrinsics;') return undefined;
     if (owner === 'Ljava/util/ArrayList;' && name === '<init>') return [];
-    if (owner === settingsClass && name === 'o00000o0') { world.settingsDataBuilds += 1; return undefined; }
+    if (owner === 'Lo0o0O00o/o00O0O;') {
+      if (kind === 'invoke-super' && name === 'onCreate') {
+        executeSettingsSmali(world.parent, 'public onCreate(Landroid/os/Bundle;)V', values, world);
+        return undefined;
+      }
+      if (name === 'o00ooo') {
+        if (kind === 'invoke-super') return world.nativeContainer;
+        executeSettingsSmali(world.settings, 'public o00ooo()Landroidx/coordinatorlayout/widget/CoordinatorLayout;', values, world);
+        return world.returnValue;
+      }
+      if (name === 'o0ooOoO') { world.root = values[1]; return undefined; }
+      if (name === 'o0ooOO0') return world.root;
+      if (name === 'o00oO0o') return world.recycler;
+    }
+    if (owner === 'Landroidx/appcompat/app/AppCompatActivity;' && name === 'setContentView') {
+      world.content = values[1];
+      return undefined;
+    }
+    if (owner === 'Lo0OOo0Oo/o0O0O00;' && name === 'OooOOO') return world.compose;
+    if (owner === 'Landroid/app/Activity;' && name === 'getTitle') return 'settings';
+    if (owner === 'Ljava/lang/Object;' && name === 'toString') return String(values[0]);
+    if (owner === settingsClass && name === 'o00000oO') {
+      world.settingsDataBuilds += 1;
+      world.list = values[1];
+      return undefined;
+    }
+    if (owner === 'Lcom/suda/yzune/wakeupschedule/settings/pages/main/o000oOoO;' && name === 'OooOoo0') {
+      assert.equal(values[2], world.list, 'Compose consumes the populated settings list');
+      return world.composeContainer;
+    }
+    if (owner === settingsClass && name === 'o00000O') {
+      assert.equal(values[1], world.list, 'the native adapter consumes the populated settings list');
+      executeSettingsSmali(world.settings, 'public final o00000O(Ljava/util/List;)V', values, world);
+      return undefined;
+    }
     if (owner === 'Lcom/chad/library/adapter/base/BaseQuickAdapter;') { world.adapterCalls.push(name); return undefined; }
     if (owner === 'Landroidx/recyclerview/widget/RecyclerView;' && name === 'setAdapter') { world.recyclerAdapterInstalls += 1; return undefined; }
     if (owner === 'Ljava/lang/Integer;' && name === 'valueOf') return values[0];
-    if (owner === 'Lo0o00o/o00Oo0;' && name === 'o0ooOOo') return world.recycler;
     if (owner === 'Landroidx/recyclerview/widget/RecyclerView;' && name === 'getItemAnimator') return world.animator;
     if (owner.endsWith('ItemAnimator;')) return undefined;
     if (owner.endsWith('LinearLayoutManager;')) return undefined;
@@ -147,6 +180,7 @@ function executeSettingsSmali(source, descriptor, args, world) {
       else if (op === 'const-class') write(parts[0], { type: parts[1] });
       else if (op === 'const-wide/16') write(parts[0], read(parts[1]));
       else if (op === 'const-string') write(parts[0], JSON.parse(tail.slice(tail.indexOf(',') + 1).trim()));
+      else if (op === 'new-array') write(parts[0], Array(read(parts[1])));
       else if (op === 'new-instance') write(parts[0], { type: parts[1] });
       else if (op === 'move' || op === 'move-object') write(parts[0], read(parts[1]));
       else if (op === 'move-result' || op === 'move-result-object') { write(parts[0], lastResult); lastResult = undefined; }
@@ -155,8 +189,8 @@ function executeSettingsSmali(source, descriptor, args, world) {
       } else if (op === 'sget-object') { world.databaseHolder = { type: 'AppDatabaseHolder' }; write(parts[0], world.databaseHolder); }
       else if (op === 'iput-object') {
         const field = /;->([^:]+):/.exec(parts[2])?.[1];
-        if (field === 'o00OOO') world.databaseInstalled += 1;
-        if (field === 'o00OOOO0') world.daoInstalled += 1;
+        if (field === 'o00OOOo0') world.databaseInstalled += 1;
+        if (field === 'o00OOOo') world.daoInstalled += 1;
         write(parts[1], read(parts[1]));
       } else if (op === 'iget-object') {
         const field = /;->([^:]+):/.exec(parts[2])?.[1];
@@ -207,7 +241,7 @@ test('T10 layout has two settings rows and a tagged logs row, all supporting enl
   assert.match(xml, /android:layout_marginStart="12dp"/);
   assert.match(xml, /android:layout_marginEnd="12dp"/);
   assert.match(xml, /android:layout_marginStart="16dp"/);
-  assert.match(xml, /@drawable\/shape_solid_ffffffff_radius_16dp/);
+  assert.match(xml, /@drawable\/k_/);
   assert.doesNotMatch(xml, /android:id="@\+id\//, 'logs adds no numeric resource ID');
   assert.doesNotMatch(xml, /MineNewUserLoginView|ComposeView|Banner|bannerLayout|mine_user_login_view|ll_mine_vip_card|ll_mine_tab_content_view_(?!new_course_setting|global_setting)/);
 });
@@ -216,9 +250,9 @@ test('T10 binds both settings and the local log entry while cutting login, Compo
   const root = await patchedFixture(t);
   const bind = await readSmaliMethod(root, fragmentPath, fragmentClass, 'private final o0ooOO0()V');
   assert.equal((bind.match(/setOnClickListener\(/g) ?? []).length, 2);
-  assert.match(bind, /0x7f090720[\s\S]*?findViewById\(I\)Landroid\/view\/View;/);
   assert.match(bind, /0x7f09071c[\s\S]*?findViewById\(I\)Landroid\/view\/View;/);
-  assert.match(bind, /iget-object v0, p0, Lcom\/suda\/yzune\/wakeupschedule\/profile\/pages\/main\/ProfileMainFragment;->o00OOooO:Landroid\/view\/View;[\s\S]*?LogPage;->bind\(Ljava\/lang\/Object;Ljava\/lang\/Object;\)V/);
+  assert.match(bind, /0x7f090718[\s\S]*?findViewById\(I\)Landroid\/view\/View;/);
+  assert.match(bind, /iget-object v0, p0, Lcom\/suda\/yzune\/wakeupschedule\/profile\/pages\/main\/ProfileMainFragment;->o00OOooo:Landroid\/view\/View;[\s\S]*?LogPage;->bind\(Ljava\/lang\/Object;Ljava\/lang\/Object;\)V/);
   assert.doesNotMatch(bind, /MineNewUserLoginView|ComposeView|setContent|Banner|updateData/);
 
   const create = await readSmaliMethod(root, fragmentPath, fragmentClass, 'public onCreateView(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;Landroid/os/Bundle;)Landroid/view/View;');
@@ -228,10 +262,10 @@ test('T10 binds both settings and the local log entry while cutting login, Compo
   assert.doesNotMatch(create, /o00o0O\(|o000000\(|o00ooo\(\)V/);
 
   for (const [signature, forbidden] of [
-    ['public onResume()V', /ProfileMainViewModel|OooooO0/],
-    ['public OooOooO()V', /ProfileMainViewModel|Banner|Ooooo00/],
-    ['public OooOoo()V', /Banner/],
-    ['public onActivityResult(IILandroid/content/Intent;)V', /o0OO00O|o0ooOOo|QRScanActivity/],
+    ['public onResume()V', /ProfileMainViewModel|Oooooo0/],
+    ['public Oooo00o()V', /ProfileMainViewModel|Banner|o000000|oo0o0Oo/],
+    ['public Oooo00O()V', /Banner/],
+    ['public onActivityResult(IILandroid/content/Intent;)V', /o0Oo0oo|o000000|QRScanActivity/],
   ]) {
     assert.doesNotMatch(await readSmaliMethod(root, fragmentPath, fragmentClass, signature), forbidden, signature);
   }
@@ -239,7 +273,7 @@ test('T10 binds both settings and the local log entry while cutting login, Compo
   assert.match(result, /invoke-super \{p0, p1, p2, p3\}, Landroidx\/fragment\/app\/Fragment;->onActivityResult\(IILandroid\/content\/Intent;\)V[\s\S]*?LogPage;->onActivityResult\(Ljava\/lang\/Object;IILjava\/lang\/Object;\)V/);
   assert.equal((result.match(/LogPage;->onActivityResult/g) ?? []).length, 1);
   const destroy = await readSmaliMethod(root, fragmentPath, fragmentClass, 'public onDestroy()V');
-  assert.match(destroy, /LogPage;->close\(Ljava\/lang\/Object;\)V[\s\S]*?invoke-super \{p0\}, Lo000o00o\/OooOO0O;->onDestroy\(\)V[\s\S]*?Lo0OoO0oo\/o0000Ooo;->OooOo\(Lkotlin\/jvm\/functions\/Function0;\)V/);
+  assert.match(destroy, /LogPage;->close\(Ljava\/lang\/Object;\)V[\s\S]*?invoke-super \{p0\}, Lo000oo00\/OooO0OO;->onDestroy\(\)V[\s\S]*?Lo0OoOOo\/o0000Ooo;->OooOo\(Lkotlin\/jvm\/functions\/Function0;\)V/);
   assert.equal((destroy.match(/LogPage;->close\(Ljava\/lang\/Object;\)V/g) ?? []).length, 1);
   const bridge = await readFile('runtime/src/com/suda/yzune/wakeupschedule/slim/LogPage.java', 'utf8');
   for (const signature of [
@@ -262,28 +296,32 @@ test('T35 SettingsActivity runs the true log branch and keeps ordinary initializ
     `the patched SettingsActivity contains one ${signature} override`);
   const create = await readSmaliMethod(root, 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali',
     'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;', 'public onCreate(Landroid/os/Bundle;)V');
-  const runCreate = (logMode) => {
+  const parent = await readSmaliClass(root, settingsBasePath, 'Lo0o0O00o/o00O0O;');
+  const runCreate = (logMode, compose) => {
     const activity = { logMode, prepared: 0, attached: 0, backBridge: 0, resultBridge: 0, destroyBridge: 0 };
     const world = {
+      parent, settings: settingsSource, compose, nativeContainer: {}, composeContainer: {},
       trace: [], window: {}, decorView: {}, application: {}, database: {}, dao: {}, recycler: {}, animator: {},
       databaseLookups: 0, databaseInstalled: 0, daoLookups: 0, daoInstalled: 0, settingsDataBuilds: 0,
       adapterCalls: [], recyclerAdapterInstalls: 0,
     };
     const result = executeSettingsSmali(create, 'public onCreate(Landroid/os/Bundle;)V', [activity, { type: 'Bundle' }], world);
     assert.equal(result.returned, true, 'the actual patched method executes through its return');
+    assert.equal(world.content, logMode || !compose ? world.nativeContainer : world.composeContainer);
     return { activity, world };
   };
-  const logMode = runCreate(true);
+  const logMode = runCreate(true, true);
+  assert.equal(logMode.world.trace.includes('Lo0OOo0Oo/o0O0O00;->OooOOO'), false, 'log mode skips the Compose switch');
   assert.equal(logMode.activity.prepared, 1);
   assert.equal(logMode.activity.attached, 1);
   assert.ok(logMode.world.trace.indexOf('Lcom/suda/yzune/wakeupschedule/slim/LogPage;->prepareActivity')
-    < logMode.world.trace.indexOf('Lo0o00o/o00Oo0;->onCreate'),
+    < logMode.world.trace.indexOf('Lo0o0O00o/o00O0O;->onCreate'),
   'the log title bridge runs before the base Activity creates its Toolbar');
   const originalSystemBar = 'Landroidx/core/view/WindowInsetsControllerCompat;->setAppearanceLightStatusBars';
   const attachActivity = 'Lcom/suda/yzune/wakeupschedule/slim/LogPage;->attachActivity';
   assert.equal(logMode.world.trace.filter((call) => call === originalSystemBar).length, 1,
     'the original onCreate system-bar appearance call still runs exactly once in log mode');
-  assert.ok(logMode.world.trace.indexOf('Lo0o00o/o00Oo0;->onCreate')
+  assert.ok(logMode.world.trace.indexOf('Lo0o0O00o/o00O0O;->onCreate')
     < logMode.world.trace.indexOf(originalSystemBar)
     && logMode.world.trace.indexOf(originalSystemBar) < logMode.world.trace.indexOf(attachActivity),
   'the true log branch preserves prepare, base onCreate, original system-bar setup, then native log attachment');
@@ -291,30 +329,40 @@ test('T35 SettingsActivity runs the true log branch and keeps ordinary initializ
     + logMode.world.adapterCalls.length + logMode.world.recyclerAdapterInstalls, 0,
   'the true log branch returns before database, DAO, settings rows, adapter listeners, and Recycler installation');
 
-  const ordinary = runCreate(false);
+  const ordinary = runCreate(false, false);
+  assert.equal(ordinary.world.databaseInstalled, 1);
+  assert.equal(ordinary.world.daoInstalled, 1);
   assert.equal(ordinary.activity.attached, 0);
   assert.equal(ordinary.world.databaseLookups, 1);
   assert.equal(ordinary.world.daoLookups, 1);
   assert.equal(ordinary.world.settingsDataBuilds, 1);
   assert.equal(ordinary.world.recyclerAdapterInstalls, 1);
-  assert.ok(ordinary.world.adapterCalls.length >= 4, 'the original adapter receives its list and three click callbacks');
+  assert.deepEqual(ordinary.world.adapterCalls, ['OooooOo', 'OooOO0o', 'Oooooo', 'Ooooooo', 'ooOO'],
+    'the original adapter receives its list, clickable IDs and three callbacks');
+  const compose = runCreate(false, true);
+  assert.equal(compose.activity.attached, 0);
+  assert.equal(compose.world.settingsDataBuilds, 1);
+  assert.equal(compose.world.databaseInstalled, 1);
+  assert.equal(compose.world.daoInstalled, 1);
+  assert.equal(compose.world.recyclerAdapterInstalls, 0);
   const constructor = await readSmaliMethod(root, 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali',
     'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;', 'public constructor <init>()V');
   assert.equal((constructor.match(/registerForActivityResult\(/g) ?? []).length, 2, 'constructor keeps both original activity result launchers');
-  assert.match(constructor, /new-instance v0, Lo0OOoo0O\/OooOo;[\s\S]*?iput-object v0, p0, Lcom\/suda\/yzune\/wakeupschedule\/settings\/pages\/main\/SettingsMainActivity;->o00OOOo:/,
-    'constructor still creates and stores the ordinary settings adapter');
+  const nativeAdapter = await readSmaliMethod(root, settingsPath, settingsClass, 'public final o00000O(Ljava/util/List;)V');
+  assert.match(nativeAdapter, /new-instance v0, Lo0Oo00oo\/oo0o0Oo;[\s\S]*?invoke-virtual \{p1, v0\}, Landroidx\/recyclerview\/widget\/RecyclerView;->setAdapter/,
+    'the native settings view creates and installs the original adapter');
 
   const menu = await readSmaliMethod(root, 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali',
-    'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;', 'public o0ooOoO()Ljava/lang/Integer;');
+    'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;', 'public o00oO0O()Ljava/lang/Integer;');
   const menuWorld = (logModeValue) => {
     const activity = { logMode: logModeValue };
     const world = { trace: [] };
-    executeSettingsSmali(menu, 'public o0ooOoO()Ljava/lang/Integer;', [activity], world);
+    executeSettingsSmali(menu, 'public o00oO0O()Ljava/lang/Integer;', [activity], world);
     return world.returnValue;
   };
   assert.equal(menuWorld(true), null, 'the real log menu method returns null in log mode');
   assert.equal(menuWorld(false), null, 'ordinary global settings no longer inflates the donate menu');
-  assert.doesNotMatch(menu, /0x7f0e0002/, 'SettingsActivity no longer references the donate menu resource');
+  assert.doesNotMatch(menu, /0x7f0e0001/, 'SettingsActivity no longer references the donate menu resource');
 
   const back = await readSmaliMethod(root, 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali',
     'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;', 'public onBackPressed()V');
@@ -351,6 +399,39 @@ test('T35 SettingsActivity runs the true log branch and keeps ordinary initializ
     < destroyExecution.trace.indexOf('Landroidx/appcompat/app/AppCompatActivity;->onDestroy'));
 });
 
+test('T36 Compose settings remove only the donate action from the shared toolbar', async (t) => {
+  const owner = 'Lcom/suda/yzune/wakeupschedule/settings/components/Oooo0;';
+  const relative = 'smali_classes6/' + owner.slice(1, -1) + '.smali';
+  const toolbar = 'OooO0o0(Ljava/lang/String;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V';
+  const descriptor = 'public static final ' + toolbar;
+  for (const caller of ['main/o000oOoO', 'about/o000000']) {
+    const name = 'com/suda/yzune/wakeupschedule/settings/pages/' + caller;
+    const source = await readSmaliClass(baseline, 'smali_classes6/' + name + '.smali', 'L' + name + ';');
+    assert.ok(source.includes(owner + '->' + toolbar), caller + ' calls the reviewed toolbar');
+  }
+  const original = await readSmaliMethod(baseline, relative, owner, descriptor);
+  const instructions = (source) => source.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('.line '));
+  const before = instructions(original);
+  const start = before.indexOf('const v0, 0x7f1304ed');
+  const end = before.indexOf('invoke-interface {v7}, Landroidx/compose/runtime/Composer;->endNode()V');
+  assert.ok(start > 0 && end > start);
+  assert.equal(before[start - 1], 'move-object v7, v9', 'the title restores the live composer');
+  assert.match(before.slice(start, end).join('\n'),
+    /"menu_donate"[\s\S]*0x7f0802fb[\s\S]*move-object\/from16 v4, p4[\s\S]*Oooo0;->OooO0o\(/);
+  const spec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
+  const operations = spec.operations.filter(({ relativePath }) => relativePath === relative);
+  assert.deepEqual(operations.map(({ id }) => id), ['T36-E55-settings-compose-no-donate']);
+  for (const ending of ['\n', '\r\n']) {
+    const { root, specPath } = await productionPatchFixture(t, operations, ending);
+    await applyPatchSpec({ root, specPath });
+    const after = instructions(await readSmaliMethod(root, relative, owner, descriptor));
+    assert.deepEqual(after, [...before.slice(0, start), ...before.slice(end)],
+      'back, title, node boundaries, tracing and recomposition retain every original instruction');
+    assert.equal(after.filter((line) => line.includes('Oooo0;->OooO0o(')).length, 1, 'only the back button remains');
+    assert.doesNotMatch(after.join('\n'), /menu_donate|0x7f1304ed|0x7f0802fb|move-object\/from16 v4, p4/);
+  }
+});
+
 test('T36 course and advanced settings no longer inflate the donate menu', async (t) => {
   const fullSpec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const manifest = await readFile(path.join(baseline, 'AndroidManifest.xml'), 'utf8');
@@ -358,7 +439,7 @@ test('T36 course and advanced settings no longer inflate the donate menu', async
   assert.equal(fullSpec.operations.some(({ id }) => id === 'T36-E55-advanced-settings-no-donate-menu'), false);
   const targets = [
     ['T36-E55-schedule-settings-no-donate-menu', 'smali_classes6/com/suda/yzune/wakeupschedule/schedulesettings/pages/main/ScheduleSettingsMainActivity.smali',
-      'Lcom/suda/yzune/wakeupschedule/schedulesettings/pages/main/ScheduleSettingsMainActivity;', 'public o0ooOOo()Ljava/lang/Integer;'],
+      'Lcom/suda/yzune/wakeupschedule/schedulesettings/pages/main/ScheduleSettingsMainActivity;', 'public o00oO0o()Ljava/lang/Integer;'],
   ];
   const operations = targets.map(([id]) => {
     const operation = fullSpec.operations.find((candidate) => candidate.id === id);
@@ -366,7 +447,7 @@ test('T36 course and advanced settings no longer inflate the donate menu', async
     return operation;
   });
   for (const [, relative, owner, descriptor] of targets) {
-    assert.match(await readSmaliMethod(baseline, relative, owner, descriptor), /const v0, 0x7f0e0002/,
+    assert.match(await readSmaliMethod(baseline, relative, owner, descriptor), /const v0, 0x7f0e0001/,
       'the official method returns the donate menu resource');
   }
   for (const lineEnding of ['\n', '\r\n']) {
@@ -385,11 +466,11 @@ test('T36 course and advanced settings no longer inflate the donate menu', async
 test('T10 click routing preserves both host callbacks and ends every removed menu route', async (t) => {
   const root = await patchedFixture(t);
   const click = await readSmaliMethod(root, fragmentPath, fragmentClass, 'public onClick(Landroid/view/View;)V');
-  assert.match(click, /const v2, 0x7f090720\s+if-eq v1, v2, :settings/);
-  assert.match(click, /const v2, 0x7f09071c\s+if-ne v1, v2, :done/);
+  assert.match(click, /const v2, 0x7f09071c\s+if-eq v1, v2, :settings/);
+  assert.match(click, /const v2, 0x7f090718\s+if-ne v1, v2, :done/);
   assert.match(click, /:settings[\s\S]*?getActivity\(\)[\s\S]*?if-eqz p1, :done/);
   assert.match(click, /if-ne v1, v2, :global_settings[\s\S]*?ProfileMainFragment\$onClick\$3\$1;-><init>[\s\S]*?return-void/);
-  assert.match(click, /:global_settings[\s\S]*?Lo0o00O0O\/o000O00O;->createIntent\([\s\S]*?ActivityResultLauncher;->launch\([\s\S]*?return-void/);
+  assert.match(click, /:global_settings[\s\S]*?Lo0o00o0O\/o0ooOOo;->createIntent\([\s\S]*?ActivityResultLauncher;->launch\([\s\S]*?return-void/);
   assert.match(click, /:done\s+return-void/);
   assert.doesNotMatch(click, /CommonCacheHybridActivity|VipExclusiveActivity|QRScanActivity|startActivity|o0ooOOo\(/);
 });
@@ -415,7 +496,7 @@ test('LogPage getters and both export icons resolve against the official Setting
   assert.ok(parent, 'the official Settings host declares its parent class');
   const [onCreate, layoutFactory] = await Promise.all([
     readSmaliMethod(baseline, settingsBasePath, parent, 'public onCreate(Landroid/os/Bundle;)V'),
-    readSmaliMethod(baseline, settingsBasePath, parent, `public final o00oO0O()${coordinatorType}`),
+    readSmaliMethod(baseline, settingsBasePath, parent, `public o00ooo()${coordinatorType}`),
     readSmaliMethod(baseline, settingsBasePath, parent, `public final ${coordinator}`),
     readSmaliMethod(baseline, settingsBasePath, parent, `public final ${recycler}`),
   ]);
@@ -433,7 +514,13 @@ test('LogPage getters and both export icons resolve against the official Setting
     assert.match(resources, new RegExp(`<public type="drawable" name="${drawable}" id="0x[0-9a-f]+"`),
       `${drawable} is registered in the official resource table`);
   }
-  assert.equal(toolbarDrawable, 'ic_download_20');
+  const icons = [...source.matchAll(/(?:iconButton|image)\((?:activity|context), "([a-z0-9_]+)"/g)].map(([, name]) => name);
+  assert.deepEqual(icons, ['gt', 'g2', 'gm', 'av', 'g2', 'iq', 'fs'], 'refresh, export, delete, copy, export, error and note use the reviewed vectors');
+  for (const name of new Set(icons)) {
+    assert.ok(resources.includes('<public type="drawable" name="' + name + '"'), name + ' is registered');
+    assert.match(await readFile(path.join(baseline, 'res/drawable', name + '.xml'), 'utf8'), /<vector\b/);
+  }
+  assert.equal(toolbarDrawable, 'g2');
   assert.equal(rowDrawable, toolbarDrawable);
 });
 
@@ -453,10 +540,10 @@ test('LogPage replaces only the settings list body with themed native content an
   assert.match(renderPage, /card\(context, colors, ui\)/, 'list and detail content sit in themed cards');
   assert.match(renderPage, /boolean detail = state\.detail && state\.selected != null;[\s\S]*?detail \? "日志详情" : "本地日志"/,
     'the native Toolbar has the two fixed list and detail titles');
-  assert.match(pageOpen, /iconButton\(activity, "ic_outline_refresh_24", "刷新"[\s\S]*?Toolbar\$LayoutParams[\s\S]*?add\(ui, toolbar, refreshButton, toolbarParams\)/,
+  assert.match(pageOpen, /iconButton\(activity, "gt", "刷新"[\s\S]*?Toolbar\$LayoutParams[\s\S]*?add\(ui, toolbar, refreshButton, toolbarParams\)/,
     'refresh is an icon on the reused Toolbar instead of a body button');
   assert.match(renderPage, /"setVisibility"[\s\S]*?detail \|\| selecting \? 8 : 0/, 'the refresh icon is hidden on the detail page and in multi-select');
-  assert.match(pageOpen, /iconButton\(activity, "[a-z0-9_]+", "全部导出"[\s\S]*?iconButton\(activity, "ic_outline_delete_outline_24", "删除"/,
+  assert.match(pageOpen, /iconButton\(activity, "[a-z0-9_]+", "全部导出"[\s\S]*?iconButton\(activity, "gm", "删除"/,
     'export-all and delete are icons on the reused Toolbar');
   assert.doesNotMatch(renderPage, /add\(ui, page\.body, refreshButton/, 'the body has no refresh button');
   assert.match(renderPage, /entry\.fileName/, 'the detail page shows the complete file name');
@@ -475,6 +562,7 @@ test('production T35 and revised T34 apply on LF and CRLF and reject bad anchors
   const ids = [
     'T35-E05-initial-tab-style',
     'T35-E55-log-title-before-create',
+    'T35-E55-log-native-container',
     'T35-E55-log-content-mode',
     'T35-E55-log-menu-mode',
     'T35-E55-log-back-and-lifecycle',
@@ -489,8 +577,8 @@ test('production T35 and revised T34 apply on LF and CRLF and reject bad anchors
     const { root, specPath } = await productionPatchFixture(t, operations, lineEnding);
     const result = await applyPatchSpec({ root, specPath });
     assert.deepEqual(result.operations.map((operation) => operation.id), ids,
-      `${lineEnding === '\n' ? 'LF' : 'CRLF'} actual baseline fixture completes all five T35 operations and revised T34`);
-    assert.equal(result.operations.length, 6);
+      `${lineEnding === '\n' ? 'LF' : 'CRLF'} actual baseline fixture completes all six T35 operations and revised T34`);
+    assert.equal(result.operations.length, 7);
     for (const relative of new Set(operations.map((operation) => operation.relativePath))) {
       const output = await readFile(path.join(root, relative), 'utf8');
       assert.equal(output.includes('\r\n'), lineEnding === '\r\n', 'production replacements preserve the fixture line ending');
@@ -524,7 +612,7 @@ test('production T35 and revised T34 apply on LF and CRLF and reject bad anchors
       `${kind} failure leaves the earlier staged SettingsActivity operation unwritten`);
   }
 
-  const viewport = operations[5];
+  const viewport = operations.at(-1);
   const { root, specPath } = await productionPatchFixture(t, [title, viewport], '\n');
   const viewportFile = path.join(root, viewport.relativePath);
   const settingsFile = path.join(root, title.relativePath);

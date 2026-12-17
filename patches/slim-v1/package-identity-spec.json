@@ -364,9 +364,9 @@
     {
       "id": "T19-E34-widget-refresh-uri",
       "evidence": "E34",
-      "relativePath": "smali_classes6/o0o000OO/OooOOO0.smali",
+      "relativePath": "smali_classes6/o0o00OOO/OooOo00.smali",
       "method": {
-        "classDescriptor": "Lo0o000OO/OooOOO0;",
+        "classDescriptor": "Lo0o00OOO/OooOo00;",
         "methodDescriptor": "public final OooO00o(Landroid/content/Context;Z)V"
       },
       "expectedOriginal": "content://com.suda.yzune.wakeupschedule.provider/refresh",

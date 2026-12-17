@@ -7,14 +7,14 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 
 const cacheRoot = path.resolve('tools/_cache/slim-v1-decoded');
 const fixtureRoot = path.resolve('tools/_cache/slim-v1-review/fixtures');
-const e04 = 'smali_classes6/o0OOo000/OooO0OO.smali';
-const e23 = 'smali_classes6/o0OOOoo.1/o0OOO0o.smali';
-const e04Class = 'Lo0OOo000/OooO0OO;';
-const e23Class = 'Lo0OOOoo/o0OOO0o;';
+const e04 = 'smali_classes6/o0OOo0oO.2/o000000O.smali';
+const e23 = 'smali_classes6/o0OOo0Oo.1/o0O0O00.smali';
+const e04Class = 'Lo0OOo0oO/o000000O;';
+const e23Class = 'Lo0OOo0Oo/o0O0O00;';
 const specPath = path.resolve('patches/slim-v1/patch-spec.json');
 
-const configFile = 'smali_classes6/o0Oo00o0/OooO0O0.smali';
-const callbackFile = 'smali_classes6/o0OOOoo.1/o00oO0o.smali';
+const configFile = 'smali_classes6/o0Oo0OO/OooOo00.smali';
+const callbackFile = 'smali_classes6/o0OOo0Oo.1/o0OO00O.smali';
 
 function assertReturn(body, value, resultType) {
   assert.match(body, new RegExp(`const/4 v0, ${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
@@ -22,28 +22,28 @@ function assertReturn(body, value, resultType) {
 }
 
 async function assertAdPatches(root) {
-  for (const name of ['OooO00o', 'OooO0O0', 'OooO0OO']) {
+  for (const name of ['OooO00o', 'OooO0O0', 'OooO0Oo']) {
     const method = await readSmaliMethod(root, e04, e04Class, `public static ${name}()Z`);
     assertReturn(method, '0x0', 'Z');
     assert.doesNotMatch(method, /CommonPreference|OooOO0\(\)Z|OooO0o0\(\)I/);
   }
-  const config = await readSmaliMethod(root, configFile, 'Lo0Oo00o0/OooO0O0;', 'public static OooO00o()V');
+  const config = await readSmaliMethod(root, configFile, 'Lo0Oo0OO/OooOo00;', 'public static OooO00o()V');
   assert.match(config, /return-void/);
   assert.doesNotMatch(config, /->Oooo0O0\(/);
-  for (const name of ['OooO0Oo', 'OooO0o', 'OooO0o0', 'OooO0oo']) {
+  for (const name of ['OooO0o0', 'OooO0o', 'OooO0oO', 'OooO']) {
     assertReturn(await readSmaliMethod(root, e04, e04Class, `public static ${name}()I`), '0x0', 'I');
   }
-  assertReturn(await readSmaliMethod(root, e04, e04Class, 'public static OooO0oO()I'), '-0x1', 'I');
-  for (const name of ['OooOOO0', 'OooO0oo', 'OooOOOo', 'OooOOOO']) {
+  assertReturn(await readSmaliMethod(root, e04, e04Class, 'public static OooO0oo()I'), '-0x1', 'I');
+  for (const name of ['OooOOO0', 'OooOO0o']) {
     const method = await readSmaliMethod(root, e23, e23Class, `public static final ${name}()Z`);
     assertReturn(method, '0x0', 'Z');
     assert.doesNotMatch(method, /ABItemBean|invoke-interface/);
   }
-  const callback = await readSmaliMethod(root, callbackFile, 'Lo0OOOoo/o00oO0o;', 'public static final OooO0OO(Landroid/content/Context;Lo000o0O0/OooO0o;)V');
-  assert.equal((callback.match(/invoke-interface \{p1, v0\}, Lo000o0O0\/OooO0o;->OooO00o\(Ljava\/lang\/Object;\)V/g) ?? []).length, 1);
+  const callback = await readSmaliMethod(root, callbackFile, 'Lo0OOo0Oo/o0OO00O;', 'public static final OooO0OO(Landroid/content/Context;Lo000oo0O/Oooo000;)V');
+  assert.equal((callback.match(/invoke-interface \{p1, v0\}, Lo000oo0O\/Oooo000;->OooO00o\(Ljava\/lang\/Object;\)V/g) ?? []).length, 1);
   assert.doesNotMatch(callback, /Lcom\/homework\/abtest\/|Net\.class|OooOOO0\(\)V/);
-  const schoolIframe = await readSmaliMethod(root, e23, e23Class, 'public static final OooOO0O(Ljava/lang/String;)Z');
-  const baselineIframe = await readSmaliMethod(cacheRoot, e23, e23Class, 'public static final OooOO0O(Ljava/lang/String;)Z');
+  const schoolIframe = await readSmaliMethod(root, e23, e23Class, 'public static final OooO(Ljava/lang/String;)Z');
+  const baselineIframe = await readSmaliMethod(cacheRoot, e23, e23Class, 'public static final OooO(Ljava/lang/String;)Z');
   assert.equal(schoolIframe, baselineIframe, 'school iframe compatibility method stays unchanged');
 }
 

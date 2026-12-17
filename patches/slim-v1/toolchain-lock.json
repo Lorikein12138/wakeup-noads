@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
   "baseline": {
-    "versionName": "6.8.2",
-    "versionCode": 572,
-    "path": "baseline/wakeup-v6.8.2.apk",
-    "sha256": "980767F5052BF4A61D7DBA12A063BDD55985DF86AD36825F8DFFAE23DBC3F9AD"
+    "versionName": "6.9.0",
+    "versionCode": 580,
+    "path": "baseline/wakeup-v6.9.0.apk",
+    "sha256": "CD5F58441D3AE50EADDF41964A5D0620A658AEAFB0CF46C905E01103E9054FE7"
   },
   "dexRelocations": [
     {
       "classDescriptor": "Lcom/skydoves/balloon/Balloon;",
       "sourceDex": "smali_classes6",
       "targetDex": "smali_classes7",
-      "sourceSha256": "6CE6B7BAA8E9F808F30C306A2618BBCED8B26F0BEBE0C86DED69868BE50E2D71"
+      "sourceSha256": "BFFA881F1E41E10CA96E8A5D460D67A45C67932EADC7C80DF7CAE2E11BC25D45"
     }
   ],
   "apktool": {

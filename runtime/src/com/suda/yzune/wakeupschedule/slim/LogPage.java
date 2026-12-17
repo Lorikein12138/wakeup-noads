@@ -1317,8 +1317,8 @@ public final class LogPage {
 
         static NativePage openPage(Object activity, ThemeColors colors, Runnable toolbarBack, Runnable refresh,
                                    Runnable exportAll, Runnable delete, AndroidUiCalls ui) throws Exception {
-            Object coordinator = invoke(ui, activity, "o0OOO0o");
-            Object recycler = invoke(ui, activity, "o0ooOOo");
+            Object coordinator = invoke(ui, activity, "o0ooOO0");
+            Object recycler = invoke(ui, activity, "o00oO0o");
             if (coordinator == null || recycler == null || !ui.isInstance(recycler, RECYCLER)
                 || invoke(ui, recycler, "getParent") != coordinator) throw new IOException("原生页面容器不可用");
 
@@ -1359,7 +1359,7 @@ public final class LogPage {
             invoke(ui, coordinator, "addView", new String[] { VIEW, VIEW_PARAMS }, new Object[] { scroll, params });
             invoke(ui, toolbar, "setTitle", new String[] { "java.lang.CharSequence" }, new Object[] { "本地日志" });
             setNavigationClick(ui, toolbar, toolbarBack);
-            Object refreshButton = iconButton(activity, "ic_outline_refresh_24", "刷新", colors.onSurface,
+            Object refreshButton = iconButton(activity, "gt", "刷新", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, refreshButton, refresh);
             int iconSize = dp(activity, 48, ui);
@@ -1367,12 +1367,12 @@ public final class LogPage {
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL });
             add(ui, toolbar, refreshButton, toolbarParams);
             // End-gravity Toolbar children stack leftwards in add order: [删除][全部导出][刷新].
-            Object exportAllButton = iconButton(activity, "ic_download_20", "全部导出", colors.onSurface,
+            Object exportAllButton = iconButton(activity, "g2", "全部导出", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportAllButton, exportAll);
             add(ui, toolbar, exportAllButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL }));
-            Object deleteButton = iconButton(activity, "ic_outline_delete_outline_24", "删除", colors.onSurface,
+            Object deleteButton = iconButton(activity, "gm", "删除", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, deleteButton, delete);
             add(ui, toolbar, deleteButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
@@ -1442,10 +1442,10 @@ public final class LogPage {
             add(ui, row, entryTexts(context, entry, summary, colors, ui), linearParams(ui, 0, -2, 1));
 
             int iconSize = dp(context, 48, ui);
-            Object copyButton = iconButton(context, "ic_twotone_file_copy_24", "复制", colors.secondary,
+            Object copyButton = iconButton(context, "av", "复制", colors.secondary,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, copyButton, new Runnable() { @Override public void run() { if (controller != null) controller.copy(entry); } });
-            Object exportButton = iconButton(context, "ic_download_20", "导出", colors.secondary,
+            Object exportButton = iconButton(context, "g2", "导出", colors.secondary,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportButton, new Runnable() {
                 @Override public void run() { if (controller != null) controller.export(entry, cacheDirectory); }
@@ -1531,7 +1531,7 @@ public final class LogPage {
             Object line = linear(context, 0, ui);
             invoke(ui, line, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER_VERTICAL });
             padding(ui, line, dp(context, 8, ui), dp(context, 8, ui), dp(context, 8, ui), dp(context, 8, ui));
-            Object icon = image(context, "mtrl_ic_error", ui);
+            Object icon = image(context, "iq", ui);
             invoke(ui, icon, "setColorFilter", new String[] { "int" }, new Object[] { color });
             int iconSize = dp(context, 20, ui);
             add(ui, line, icon, linearParams(ui, iconSize, iconSize, 0));
@@ -1550,7 +1550,7 @@ public final class LogPage {
             Object box = linear(context, 1, ui);
             invoke(ui, box, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER });
             padding(ui, box, 0, dp(context, 48, ui), 0, dp(context, 48, ui));
-            Object icon = image(context, "ic_outline_sticky_note_2_24", ui);
+            Object icon = image(context, "fs", ui);
             invoke(ui, icon, "setImageTintList", new String[] { COLOR_STATE_LIST }, new Object[] { colors.secondary });
             int iconSize = dp(context, 48, ui);
             add(ui, box, icon, linearParams(ui, iconSize, iconSize, 0));

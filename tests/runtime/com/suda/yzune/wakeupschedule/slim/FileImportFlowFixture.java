@@ -12,7 +12,7 @@ import com.suda.yzune.wakeupschedule.networking.data.dto.HttpCurrencyRequest;
 public final class FileImportFlowFixture {
     private static final String HOST = "https://api.wakeup.fun";
     public static final class Request {
-        public int OooOoo0() { return 1; }
+        public int OooOo00() { return 1; }
     }
     public static final class SelectedRow {
         Object uri;

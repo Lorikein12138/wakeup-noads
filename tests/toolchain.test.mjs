@@ -6,7 +6,7 @@ import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/pr
 import path from 'node:path';
 import { assertCachePath, assertLockIsPortable, verifyToolchain } from '../scripts/toolchain.mjs';
 import { applyPatchSpec } from '../scripts/patch.mjs';
-import { methodInventoryFromSmali } from './smali-helpers.mjs';
+import { methodInventoryFromSmali, readSmaliMethod } from './smali-helpers.mjs';
 
 const projectRoot = path.resolve('.');
 const lockPath = path.resolve('patches/slim-v1/toolchain-lock.json');
@@ -96,30 +96,30 @@ test('checked-in toolchain lock is portable and has no secret fields', async () 
   assert.equal(/PLACEHOLDER/.test(JSON.stringify(lock)), false);
 });
 
-test('the locked v6.8.2 APK, patch spec, and default decoded cache share exact identity', async (t) => {
+test('the locked v6.9.0 APK, patch spec, and default decoded cache share exact identity', async (t) => {
   const lock = JSON.parse(await readFile(lockPath, 'utf8'));
   const spec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const dependency = JSON.parse(await readFile('patches/slim-v1/teaching-dependencies.json', 'utf8'));
   const apkPath = path.resolve(lock.baseline.path);
   const apk = await readFile(apkPath);
-  assert.equal(lock.baseline.path, 'baseline/wakeup-v6.8.2.apk');
-  assert.equal(lock.baseline.versionName, '6.8.2');
-  assert.equal(lock.baseline.versionCode, 572);
-  assert.equal(apk.length, 40264610);
-  assert.equal(sha256(apk), '980767F5052BF4A61D7DBA12A063BDD55985DF86AD36825F8DFFAE23DBC3F9AD');
+  assert.equal(lock.baseline.path, 'baseline/wakeup-v6.9.0.apk');
+  assert.equal(lock.baseline.versionName, '6.9.0');
+  assert.equal(lock.baseline.versionCode, 580);
+  assert.equal(apk.length, 37511385);
+  assert.equal(sha256(apk), 'CD5F58441D3AE50EADDF41964A5D0620A658AEAFB0CF46C905E01103E9054FE7');
   assert.equal(spec.baselineSha256, lock.baseline.sha256);
   assert.deepEqual(dependency.baseline, lock.baseline);
   assert.equal(dependency.baselineMethodInventory.baselineSha256, lock.baseline.sha256);
   const yml = await readFile('tools/_cache/slim-v1-decoded/apktool.yml', 'utf8');
-  assert.match(yml, /^apkFileName: wakeup-v6\.8\.2\.apk$/m);
-  assert.match(yml, /^  versionCode: 572$/m);
-  assert.match(yml, /^  versionName: 6\.8\.2$/m);
+  assert.match(yml, /^apkFileName: wakeup-v6\.9\.0\.apk$/m);
+  assert.match(yml, /^  versionCode: 580$/m);
+  assert.match(yml, /^  versionName: 6\.9\.0$/m);
   const decodedEntries = await readdir('tools/_cache/slim-v1-decoded', { withFileTypes: true });
   assert.equal(decodedEntries.filter((entry) => entry.isDirectory() && /^smali(?:_classes\d+)?$/.test(entry.name)).length, 7,
     'the locked APK decodes to exactly seven DEX roots');
   const accepted = await verifyToolchain({ projectRoot, lockPath, verifyAndroidTools: false });
   assert.equal(accepted.baselineSha256, lock.baseline.sha256);
-  const oldApkPaths = ['6.5.2', '6.5.4', '6.6.0', '6.6.2', '6.7.0', '6.7.2', '6.7.4', '6.7.6', '6.8.0'].map((version) => 'baseline/wakeup-v' + version + '.apk');
+  const oldApkPaths = ['6.5.2', '6.5.4', '6.6.0', '6.6.2', '6.7.0', '6.7.2', '6.7.4', '6.7.6', '6.8.0', '6.8.2'].map((version) => 'baseline/wakeup-v' + version + '.apk');
   for (const oldApkPath of oldApkPaths) {
     await assert.rejects(verifyToolchain({ projectRoot, inputApkPath: path.resolve(oldApkPath), lockPath, verifyAndroidTools: false }), /baseline APK hash mismatch/);
   }
@@ -141,7 +141,7 @@ test('the locked v6.8.2 APK, patch spec, and default decoded cache share exact i
   }
 });
 
-test('production T22 patches the locked 6.8.2 metadata exactly and rejects stale or ambiguous inputs', async (t) => {
+test('production T22 patches the locked 6.9.0 metadata exactly and rejects stale or ambiguous inputs', async (t) => {
   const lock = JSON.parse(await readFile(lockPath, 'utf8'));
   const productionSpec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const operation = productionSpec.operations.find((item) => item.id === 'T22-E01-version-metadata');
@@ -149,22 +149,22 @@ test('production T22 patches the locked 6.8.2 metadata exactly and rejects stale
   assert.equal(operation.relativePath, 'apktool.yml');
   assert.equal(operation.fileScope, true);
   assert.equal(operation.expectedHits, 1);
-  assert.equal(operation.expectedOriginal, '  versionCode: 572\n  versionName: 6.8.2');
+  assert.equal(operation.expectedOriginal, '  versionCode: 580\n  versionName: 6.9.0');
   assert.equal(operation.replacement, '  versionCode: {{versionCode}}\n  versionName: {{releaseName}}');
   assert.equal(operation.finalAssertions[0].text, operation.replacement);
 
   const cacheYmlPath = path.resolve('tools/_cache/slim-v1-decoded/apktool.yml');
   const cacheYmlBytes = await readFile(cacheYmlPath);
   const cacheYml = cacheYmlBytes.toString('utf8');
-  const anchor = '  versionCode: 572\n  versionName: 6.8.2';
+  const anchor = '  versionCode: 580\n  versionName: 6.9.0';
   const normalize = (value) => value.replace(/\r\n/g, '\n');
   const withEnding = (value, ending) => normalize(value).replace(/\n/g, ending);
   const sourceLf = normalize(cacheYml);
   assert.equal(sourceLf.split(anchor).length - 1, 1);
-  assert.match(sourceLf, /^  versionCode: 572$/m);
-  assert.match(sourceLf, /^  versionName: 6\.8\.2$/m);
-  assert.equal(lock.baseline.versionCode, 572);
-  assert.equal(lock.baseline.versionName, '6.8.2');
+  assert.match(sourceLf, /^  versionCode: 580$/m);
+  assert.match(sourceLf, /^  versionName: 6\.9\.0$/m);
+  assert.equal(lock.baseline.versionCode, 580);
+  assert.equal(lock.baseline.versionName, '6.9.0');
   assert.equal(productionSpec.baselineSha256, lock.baseline.sha256);
 
   const makeFixture = async (label, source, localOperation = operation) => {
@@ -186,10 +186,10 @@ test('production T22 patches the locked 6.8.2 metadata exactly and rejects stale
   };
 
   for (const { label, ending, versionCode, releaseName } of [
-    { label: 'lf-default', ending: '\n', versionCode: 572, releaseName: 'wakeup-noads-v6.8.2-r1' },
-    { label: 'crlf-default', ending: '\r\n', versionCode: 572, releaseName: 'wakeup-noads-v6.8.2-r1' },
-    { label: 'lf-explicit', ending: '\n', versionCode: 654, releaseName: 'wakeup-noads-v6.8.2-r2' },
-    { label: 'crlf-explicit', ending: '\r\n', versionCode: 654, releaseName: 'wakeup-noads-v6.8.2-r2' },
+    { label: 'lf-default', ending: '\n', versionCode: 580, releaseName: 'wakeup-noads-v6.9.0-r1' },
+    { label: 'crlf-default', ending: '\r\n', versionCode: 580, releaseName: 'wakeup-noads-v6.9.0-r1' },
+    { label: 'lf-explicit', ending: '\n', versionCode: 654, releaseName: 'wakeup-noads-v6.9.0-r2' },
+    { label: 'crlf-explicit', ending: '\r\n', versionCode: 654, releaseName: 'wakeup-noads-v6.9.0-r2' },
   ]) {
     const original = withEnding(sourceLf, ending);
     const fixture = await makeFixture(label, original);
@@ -224,8 +224,9 @@ test('production T22 patches the locked 6.8.2 metadata exactly and rejects stale
     { label: 'previous-source-metadata', source: withEnding(sourceLf.replace(anchor, '  versionCode: 562\n  versionName: 6.7.2'), '\n'), op: operation },
     { label: '6.7.4-spec-anchor', source: withEnding(sourceLf, '\n'), op: { ...operation, expectedOriginal: '  versionCode: 563\n  versionName: 6.7.4' } },
     { label: '6.7.4-source-metadata', source: withEnding(sourceLf.replace(anchor, '  versionCode: 563\n  versionName: 6.7.4'), '\n'), op: operation },
-    { label: 'wrong-source-code', source: withEnding(sourceLf.replace(anchor, '  versionCode: 570\n  versionName: 6.8.2'), '\n'), op: operation },
-    { label: 'wrong-source-name', source: withEnding(sourceLf.replace(anchor, '  versionCode: 572\n  versionName: 6.8.0'), '\n'), op: operation },
+    { label: '6.8.2-source-metadata', source: withEnding(sourceLf.replace(anchor, '  versionCode: 572\n  versionName: 6.8.2'), '\n'), op: operation },
+    { label: 'wrong-source-code', source: withEnding(sourceLf.replace(anchor, '  versionCode: 570\n  versionName: 6.9.0'), '\n'), op: operation },
+    { label: 'wrong-source-name', source: withEnding(sourceLf.replace(anchor, '  versionCode: 580\n  versionName: 6.8.0'), '\n'), op: operation },
     { label: 'duplicate-source-fragment', source: withEnding(sourceLf + anchor + '\n', '\n'), op: operation, expected: 2 },
   ];
   for (const { label, source, op, expected = 0 } of invalidCases) {
@@ -233,7 +234,7 @@ test('production T22 patches the locked 6.8.2 metadata exactly and rejects stale
     const targetBefore = await readFile(fixture.targetPath);
     const sentinelBefore = await readFile(fixture.sentinelPath);
     await assert.rejects(applyPatchSpec({
-      root: fixture.root, specPath: fixture.specPath, versionCode: 572, releaseName: 'wakeup-noads-v6.8.2-r1',
+      root: fixture.root, specPath: fixture.specPath, versionCode: 580, releaseName: 'wakeup-noads-v6.9.0-r1',
     }), new RegExp('expected 1 original fragment\\(s\\), found ' + expected));
     assert.deepEqual(await readFile(fixture.targetPath), targetBefore, label + ': target is unchanged');
     assert.deepEqual(await readFile(fixture.sentinelPath), sentinelBefore, label + ': sentinel is unchanged');
@@ -262,7 +263,7 @@ test('production T22 patches the locked 6.8.2 metadata exactly and rejects stale
   assert.deepEqual(await readFile(cacheYmlPath), cacheYmlBytes, 'production default decoded cache is never written');
 });
 
-test('the 6.8.2 teaching ledger is recomputed and independently covers every route and school class', async () => {
+test('the 6.9.0 teaching ledger is recomputed and independently covers every route and school class', async () => {
   const lock = JSON.parse(await readFile(lockPath, 'utf8'));
   const dependency = JSON.parse(await readFile('patches/slim-v1/teaching-dependencies.json', 'utf8'));
   const decodedRoot = path.resolve('tools/_cache/slim-v1-decoded');
@@ -282,22 +283,22 @@ test('the 6.8.2 teaching ledger is recomputed and independently covers every rou
   assert.deepEqual(inventory, dependency.baselineMethodInventory.files);
   assert.deepEqual(dependency.protectedFiles, inventory.map(({ path: relative }) => relative));
   const methods = inventory.flatMap((entry) => entry.methods);
-  assert.equal(inventory.length, 365);
-  assert.equal(methods.length, 2227);
-  assert.equal(methods.reduce((sum, method) => sum + method.invokeEdges.length, 0), 10225);
+  assert.equal(inventory.length, 374);
+  assert.equal(methods.length, 2294);
+  assert.equal(methods.reduce((sum, method) => sum + method.invokeEdges.length, 0), 10533);
   assert.equal(methods.reduce((sum, method) => sum + method.dynamicInvokeInstructions.length, 0), 0);
   assert.equal(dependency.baselineMethodInventory.fileCount, inventory.length);
   assert.equal(dependency.baselineMethodInventory.methodCount, methods.length);
-  assert.equal(dependency.baselineMethodInventory.invokeEdgeCount, 10225);
+  assert.equal(dependency.baselineMethodInventory.invokeEdgeCount, 10533);
   assert.equal(dependency.baselineMethodInventory.dynamicInvokeSiteCount, 0);
   assert.equal(sha256(Buffer.from(JSON.stringify(inventory))), dependency.methodInventorySha256);
-  assert.equal(dependency.methodInventorySha256, 'ABEF9E2D445B12E539BF92EEA336E81F0D14AD70F993CCEEB5C5E25E07235F93');
+  assert.equal(dependency.methodInventorySha256, '2D46F4E245938CDCDC6984CD857552D59FD389DA4E911FB3915129125D7D73DD');
   assert.equal(dependency.baseline.sha256, lock.baseline.sha256);
 
   const protectedPaths = new Set(dependency.protectedFiles);
   const schoolRoot = dependency.teachingDependencies.schoolClientRoot;
   const schoolFiles = await listSmaliFiles(decodedRoot, schoolRoot);
-  assert.equal(schoolFiles.length, 337, 'school files are independently enumerated from the complete decoded tree');
+  assert.equal(schoolFiles.length, 344, 'school files are independently enumerated from the complete decoded tree');
   assert.equal(dependency.teachingDependencies.schoolClientFileCount, schoolFiles.length);
   const actualSchoolClasses = [];
   for (const relative of schoolFiles) {
@@ -324,7 +325,7 @@ test('the 6.8.2 teaching ledger is recomputed and independently covers every rou
   assert.equal(sha256(nativeBytes), native.sha256);
 });
 
-test('production main and identity specs apply every 6.8.2 operation atomically to copied baseline targets', async (t) => {
+test('production main and identity specs apply every 6.9.0 operation atomically to copied baseline targets', async (t) => {
   const lock = JSON.parse(await readFile(lockPath, 'utf8'));
   const patchSpec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const identitySpec = JSON.parse(await readFile('patches/slim-v1/package-identity-spec.json', 'utf8'));
@@ -347,7 +348,7 @@ test('production main and identity specs apply every 6.8.2 operation atomically 
   }
 
   assert.ok(patchSpec.operations.some(({ id }) => id === 'T05-E02-prune-hotfix-task-dependencies'));
-  assert.ok(targetPaths.includes('smali_classes6/o0OooOoo.10/oo0O.smali'));
+  assert.ok(targetPaths.includes('smali_classes6/o0OoOO00.1/o00oO0o.smali'));
 
   async function copyTargets(t, suffix) {
     await mkdir(cacheRoot, { recursive: true });
@@ -369,8 +370,8 @@ test('production main and identity specs apply every 6.8.2 operation atomically 
     root: fixture.root,
     specPath: path.resolve('patches/slim-v1/patch-spec.json'),
     baselineApkPath,
-    versionCode: 572,
-    releaseName: 'wakeup-noads-v6.8.2-r1',
+    versionCode: 580,
+    releaseName: 'wakeup-noads-v6.9.0-r1',
   });
   assert.deepEqual(result.operations.map(({ id }) => id).sort(), allOperations.map(({ id }) => id).sort());
   for (const operation of allOperations) {
@@ -418,8 +419,8 @@ test('production main and identity specs apply every 6.8.2 operation atomically 
     root: fixture.root,
     specPath: path.resolve('patches/slim-v1/patch-spec.json'),
     baselineApkPath,
-    versionCode: 572,
-    releaseName: 'wakeup-noads-v6.8.2-r1',
+    versionCode: 580,
+    releaseName: 'wakeup-noads-v6.9.0-r1',
   }), /patch has already been applied/);
   for (const relative of targetPaths) assert.deepEqual(await readFile(path.join(fixture.root, relative)), afterSuccess.get(relative), `${relative} stays unchanged on repeat`);
 
@@ -428,8 +429,8 @@ test('production main and identity specs apply every 6.8.2 operation atomically 
     root: oldApkFixture.root,
     specPath: path.resolve('patches/slim-v1/patch-spec.json'),
     baselineApkPath: path.resolve('baseline/wakeup-v6.5.4.apk'),
-    versionCode: 572,
-    releaseName: 'wakeup-noads-v6.8.2-r1',
+    versionCode: 580,
+    releaseName: 'wakeup-noads-v6.9.0-r1',
   }), /baseline APK SHA-256 does not match patch spec/);
   for (const relative of targetPaths) assert.deepEqual(await readFile(path.join(oldApkFixture.root, relative)), oldApkFixture.snapshot.get(relative), `${relative} stays unchanged after wrong APK`);
 
@@ -437,18 +438,19 @@ test('production main and identity specs apply every 6.8.2 operation atomically 
   const wrongAnchorSpec = {
     ...patchSpec,
     operations: patchSpec.operations.map((operation, index) => index === 0
-      ? { ...operation, expectedOriginal: `${operation.expectedOriginal}__wrong_anchor__` }
+      ? { ...operation, expectedMethodSha256: 'F'.repeat(64) }
       : operation),
   };
   const wrongAnchorPath = path.join(wrongAnchorFixture.root, 'wrong-anchor-spec.json');
   await writeFile(wrongAnchorPath, JSON.stringify(wrongAnchorSpec));
+  await cp('patches/slim-v1/package-identity-spec.json', path.join(wrongAnchorFixture.root, 'package-identity-spec.json'));
   await assert.rejects(applyPatchSpec({
     root: wrongAnchorFixture.root,
     specPath: wrongAnchorPath,
     baselineApkPath,
-    versionCode: 572,
-    releaseName: 'wakeup-noads-v6.8.2-r1',
-  }));
+    versionCode: 580,
+    releaseName: 'wakeup-noads-v6.9.0-r1',
+  }), /T04-E04-hot-splash: method SHA-256 changed/);
   for (const relative of targetPaths) assert.deepEqual(await readFile(path.join(wrongAnchorFixture.root, relative)), wrongAnchorFixture.snapshot.get(relative), `${relative} stays unchanged after wrong anchor`);
 });
 
@@ -678,4 +680,30 @@ test('production preservation metadata is explicit, stage-bound, and restored af
   assert.match(preservationTest, /candidate metadata is bound to the requested build stage/);
   assert.match(preservationTest, /candidateMetadata\.inputHashes, inputSnapshot\.inputHashes/);
   assert.match(preservationTest, /candidateMetadata\.candidatePurpose, candidatePurpose/);
+});
+
+test('school entry selection reaches the original parser through an internal activity', async () => {
+  const decoded = path.resolve('tools/_cache/slim-v1-decoded');
+  const dependency = JSON.parse(await readFile('patches/slim-v1/teaching-dependencies.json', 'utf8'));
+  const route = async (id) => {
+    const { source } = dependency.routeEntrypoints.find((entry) => entry.id === id) ?? {};
+    assert.ok(source && dependency.protectedFiles.includes(source.path), id + ' is protected');
+    return readSmaliMethod(decoded, source.path, source.classDescriptor, source.methodDescriptor);
+  };
+  const manifest = await readFile(path.join(decoded, 'AndroidManifest.xml'), 'utf8');
+  const activity = manifest.match(/<activity\b[^>]*ScheduleImportSchoolLinkActivity"[^>]*>/g);
+  assert.equal(activity?.length, 1);
+  assert.match(activity[0], /android:exported="false"/);
+  const dispatch = await route('school-entry-dispatch');
+  assert.match(dispatch, /->getEntries\(\)[\s\S]*->isEmpty\(\)Z[\s\S]*if-eqz v1, :cond_3[\s\S]*->getUrl\(\)[\s\S]*->isBlank\([\s\S]*OooOOOO;->OooO0O0\([\s\S]*->launch\([\s\S]*return-void/);
+  assert.match(dispatch, /:cond_3\s+move-object[\s\S]*->singleOrNull\([\s\S]*if-eqz p1, :cond_4/);
+  for (const type of [2, 3]) {
+    assert.ok(dispatch.includes('const/4 v0, 0x' + type));
+    assert.match(dispatch, new RegExp('getNetworkType\\(\\)I[\\s\\S]*?const/4 v0, 0x' + type + '\\s+(?:\\.line \\d+\\s+)*if-eq p2, v0, :cond_4'));
+  }
+  assert.match(dispatch, /invoke-virtual \{p2, p0, v3, v4, p1\}, Lo0o00O0O\/OooOOOO;->OooO00o\([\s\S]*goto :goto_0[\s\S]*:cond_4[\s\S]*OooOo00;->createIntent\([\s\S]*:goto_0[\s\S]*->launch\(/);
+  assert.match(await route('school-link-intent'), /ScheduleImportSchoolLinkActivity;[\s\S]*"schedule_import_school_link_args"/);
+  assert.match(await route('school-link-selection'), /ScheduleImportSchoolLinkArgs;->OooO0o\(\)I[\s\S]*invoke-virtual \{p4, p0, p1, p2, p3\}, Lo0o00O0O\/OooOOOO;->OooO00o\([\s\S]*->launch\(/);
+  assert.match(await route('school-parser-arguments'), /SchoolEntry;->getUrl\(\)[\s\S]*SchoolInfo;->getUrl\(\)[\s\S]*->createParserIntent\(/);
+  assert.match(await route('school-parser-intent'), /ScheduleImportLoginActivity;[\s\S]*"ziyan"[\s\S]*"ziyanV2"[\s\S]*"tableId"[\s\S]*"url"/);
 });

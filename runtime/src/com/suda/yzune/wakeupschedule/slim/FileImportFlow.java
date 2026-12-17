@@ -7,7 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** 6.8.0 draft Smali bridge for requests initiated on the selected-file screen. */
+/** Smali bridge for requests initiated on the selected-file screen. */
 public final class FileImportFlow {
     private static final String ACTIVITY = "com.suda.yzune.wakeupschedule.scheduleimport.pages.file.ScheduleImportFileActivity";
     private static final String VIEW_MODEL = "com.suda.yzune.wakeupschedule.scheduleimport.pages.file.ScheduleImportFileViewModel";
@@ -166,7 +166,7 @@ public final class FileImportFlow {
         if (proof == null || !live(proof.session) || !proof.bodyChecked || request == null) return false;
         try {
             if (input.getClass().getField("__needCache").getBoolean(input)) return false;
-            int method = (Integer) request.getClass().getMethod("OooOoo0").invoke(request);
+            int method = (Integer) request.getClass().getMethod("OooOo00").invoke(request);
             if (!proof.session.permits.consume(input, url, method, proof.file == null ? null : "file", proof.file)) return false;
             TRANSPORTS.put(request, new Transport(proof.session, url, proof.permit));
             return true;

@@ -7,11 +7,11 @@ import { assertPrivateInvokeAbi, hasSmaliInvoke, readSmaliMethod, sameExecutable
 
 const root = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const cache = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
-const transportPath = 'smali_classes6/o0OoOo0o.8/oo000o.smali';
-const transportClass = 'Lo0OoOo0o/oo000o;';
+const transportPath = 'smali_classes6/o0Ooo00o.3/o00O0O.smali';
+const transportClass = 'Lo0Ooo00o/o00O0O;';
 const transportMethod = 'public OooO00o(Lcom/android/volley/Request;Ljava/util/Map;)Lorg/apache/http/HttpResponse;';
-const antispamPath = 'smali_classes6/o0oOOooo.18/o0O0o000.smali';
-const baseutilPath = 'smali_classes6/o0oOOooo.18/o0O0OOO0.smali';
+const antispamPath = 'smali_classes6/o0oOoO.5/o000.smali';
+const baseutilPath = 'smali_classes6/o0oOoO.5/o000OO.smali';
 const syncNetPath = 'smali_classes3/com/baidu/homework/common/net/OooOo00.smali';
 const rc4Path = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/oo000o.smali';
 const v2BridgePath = 'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$configWebView$8.smali';
@@ -37,89 +37,89 @@ test('E41 keeps the original loader, nativeSetToken, and readiness contract whil
   await applyPatchSpec({ root: fixtureRoot, specPath });
 
   const initializer = await readSmaliMethod(
-    fixtureRoot, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'public static declared-synchronized OooO0o()Z',
+    fixtureRoot, baseutilPath, 'Lo0oOoO/o000OO;', 'public static declared-synchronized OooO0o()Z',
   );
   const ready = await readSmaliMethod(
-    fixtureRoot, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'public static OooO0oO()Z',
+    fixtureRoot, baseutilPath, 'Lo0oOoO/o000OO;', 'public static OooO0oO()Z',
   );
   const stats = await readSmaliMethod(
-    fixtureRoot, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'public static varargs OooOOO0([Ljava/lang/String;)V',
+    fixtureRoot, baseutilPath, 'Lo0oOoO/o000OO;', 'public static varargs OooOOO0([Ljava/lang/String;)V',
   );
   const loader = await readSmaliMethod(
-    fixtureRoot, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'static constructor <clinit>()V',
+    fixtureRoot, baseutilPath, 'Lo0oOoO/o000OO;', 'static constructor <clinit>()V',
   );
   assert.match(initializer, /NativeHelper;->nativeSetToken\(/, 'the original native token setup remains reachable');
   assert.equal((initializer.match(/invoke-interface \{[^\n]+\}, Lo0ooOOO0\/o00OOOO0;->OooO0OO\(Ljava\/lang\/String;\[Ljava\/lang\/Object;\)V/g) ?? []).length, 0,
-    'the 6.8.0 initializer no longer sends any initialization result to the logging interface');
-  assert.match(ready, /sget-boolean v0, Lo0oOOooo\/o0O0OOO0;->OooO0O0:Z/,
+    'the 6.9.0 initializer no longer sends any initialization result to the logging interface');
+  assert.match(ready, /sget-boolean v0, Lo0oOoO\/o000OO;->OooO0O0:Z/,
     'the concrete E41 readiness accessor remains available to the Java adapter');
   assert.match(stats, /return-void/, 'the telemetry callback is inert after the exact method replacement');
   assert.doesNotMatch(stats, /Lcom\/zuoyebang\/baseutil\/OooO;->OooO00o/);
   assert.match(loader, /System;->loadLibrary\(Ljava\/lang\/String;\)V/);
-  assert.match(loader, /Lo00o0ooo\/o00O0OO0;->OooO00o\(Landroid\/content\/Context;Ljava\/lang\/String;\)V/);
+  assert.match(loader, /Lo00oOO\/o000oOoO;->OooO00o\(Landroid\/content\/Context;Ljava\/lang\/String;\)V/);
   assert.doesNotMatch(loader, /Lo000OOO\/OooO00o;->OooO0OO\(Ljava\/lang\/String;\)V/,
     'native load failure no longer emits an online report');
 });
 
-test('production reflection bindings match the 6.8.0 privacy, version, baseutil, DX, and RC4 ABI', async () => {
+test('production reflection bindings match the 6.9.0 privacy, version, baseutil, DX, and RC4 ABI', async () => {
   const bootstrapPath = 'runtime/src/com/suda/yzune/wakeupschedule/slim/TeachingBootstrap.java';
   const networkPath = 'runtime/src/com/suda/yzune/wakeupschedule/slim/SlimNetworkPolicy.java';
   const rc4RuntimePath = 'runtime/src/com/suda/yzune/wakeupschedule/slim/Rc4PoolLifecycle.java';
   const bootstrap = await readFile(bootstrapPath, 'utf8');
   const network = await readFile(networkPath, 'utf8');
   const rc4Runtime = await readFile(rc4RuntimePath, 'utf8');
-  const rawPath = 'smali_classes5/o0oOoO0.2/OooOo00.smali';
-  const parentPath = 'smali_classes3/o000oo00.2/OooO0OO.smali';
-  const webViewPath = 'smali_classes7/o0oo0OO/o0O0O00.smali';
+  const rawPath = 'smali_classes6/o0oOoo.6/o000O0o.smali';
+  const parentPath = 'smali_classes3/o000oooo.8/o0O0O00.smali';
+  const webViewPath = 'smali_classes5/o0oo0oOo.7/o0oO0O0o.smali';
   const dxPath = 'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1.smali';
-  const privacyPath = 'smali_classes6/o0Ooo00o.3/OooOOOO.smali';
-  const versionPath = 'smali_classes3/o000o0O0.2/OooOO0O.smali';
-  const baseutilPath = 'smali_classes6/o0oOOooo.18/o0O0OOO0.smali';
-  const rc4Path = 'smali_classes3/o0000/OooO0o.smali';
+  const privacyPath = 'smali_classes6/o0Ooo0oo.10/o000O0O0.smali';
+  const versionPath = 'smali_classes3/o000oo0O.4/o0OoOo0.smali';
+  const baseutilPath = 'smali_classes6/o0oOoO.5/o000OO.smali';
+  const rc4Path = 'smali_classes3/o0000OOo.1/OooO.smali';
   const raw = await readFile(path.join(root, rawPath), 'utf8');
   const parent = await readFile(path.join(root, parentPath), 'utf8');
   const webViewOwner = await readFile(path.join(root, webViewPath), 'utf8');
   const privacy = await readFile(path.join(root, privacyPath), 'utf8');
   const baseutil = await readFile(path.join(root, baseutilPath), 'utf8');
   const rc4 = await readFile(path.join(root, rc4Path), 'utf8');
-  assert.match(raw, /^\.class public Lo0oOoO0\/OooOo00;$/m);
-  assert.match(raw, /^\.super Lo000oo00\/OooO0OO;$/m);
+  assert.match(raw, /^\.class public Lo0oOoo\/o000O0o;$/m);
+  assert.match(raw, /^\.super Lo000oooo\/o0O0O00;$/m);
   assert.match(raw, /^\.method public constructor <init>\(Ljava\/lang\/String;Ljava\/util\/Map;ILjava\/lang\/Class;\)V$/m);
   await assert.rejects(readSmaliMethod(root, rawPath, 'Lo0OOOoO0/OooO0O0;',
     'public constructor <init>(Ljava/lang/String;Ljava/util/Map;ILjava/lang/Class;)V'), /Class descriptor mismatch/,
   'the stale raw input binding is rejected against the actual class declaration');
-  assert.match(parent, /^\.class public abstract Lo000oo00\/OooO0OO;$/m);
+  assert.match(parent, /^\.class public abstract Lo000oooo\/o0O0O00;$/m);
   for (const field of ['__url:Ljava/lang/String;', '__method:I', '__aClass:Ljava/lang/Class;']) assert.ok(parent.includes(field));
   assert.match(parent, /^\.method public abstract getParams\(\)Ljava\/util\/Map;$/m);
-  assert.match(webViewOwner, /^\.field public o00OOoo:Lcom\/zuoyebang\/widget\/CacheHybridWebView;$/m);
+  assert.match(webViewOwner, /^\.field public o00OOooO:Lcom\/zuoyebang\/widget\/CacheHybridWebView;$/m);
   const dxMethod = await readSmaliMethod(root, dxPath,
     'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1;',
-    'public final o00oOoo(Landroid/content/Context;ZLo000oo00/OooO0OO;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)Lcom/android/volley/Request;');
-  assert.match(dxMethod, /Lo000oo00\/OooO0OO;/);
+    'public final o00oOoo(Landroid/content/Context;ZLo000oooo/o0O0O00;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)Lcom/android/volley/Request;');
+  assert.match(dxMethod, /Lo000oooo\/o0O0O00;/);
   assert.match(privacy, /^\.method public static OooO0Oo\(Landroid\/content\/Context;\)Z$/m);
-  const versionMethod = await readSmaliMethod(root, versionPath, 'Lo000o0O0/OooOO0O;', 'public static OooOO0()I');
-  assert.match(versionMethod, /Lo0oooOOo\/oO00OOOo;->getVersionCode\(\)I/);
-  const keyMethod = await readSmaliMethod(root, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'public static declared-synchronized OooO0O0(Ljava/lang/String;)Ljava/lang/String;');
-  const initMethod = await readSmaliMethod(root, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'public static declared-synchronized OooO0o()Z');
-  const readyMethod = await readSmaliMethod(root, baseutilPath, 'Lo0oOOooo/o0O0OOO0;', 'public static OooO0oO()Z');
-  assert.match(initMethod, /Lo000o0O0\/OooOO0O;->OooOO0\(\)I[\s\S]*Ljava\/lang\/String;->valueOf\(I\)Ljava\/lang\/String;[\s\S]*OooO0O0\(Ljava\/lang\/String;\)Ljava\/lang\/String;/);
+  const versionMethod = await readSmaliMethod(root, versionPath, 'Lo000oo0O/o0OoOo0;', 'public static OooOO0()I');
+  assert.match(versionMethod, /Looo0Oo0\/OooO0OO;->getVersionCode\(\)I/);
+  const keyMethod = await readSmaliMethod(root, baseutilPath, 'Lo0oOoO/o000OO;', 'public static declared-synchronized OooO0O0(Ljava/lang/String;)Ljava/lang/String;');
+  const initMethod = await readSmaliMethod(root, baseutilPath, 'Lo0oOoO/o000OO;', 'public static declared-synchronized OooO0o()Z');
+  const readyMethod = await readSmaliMethod(root, baseutilPath, 'Lo0oOoO/o000OO;', 'public static OooO0oO()Z');
+  assert.match(initMethod, /Lo000oo0O\/o0OoOo0;->OooOO0\(\)I[\s\S]*Ljava\/lang\/String;->valueOf\(I\)Ljava\/lang\/String;[\s\S]*OooO0O0\(Ljava\/lang\/String;\)Ljava\/lang\/String;/);
   assert.match(readyMethod, /OooO0O0:Z/);
   assert.match(keyMethod, /OooO0OO\(Ljava\/lang\/String;Z\)Ljava\/lang\/String;/);
-  assert.match(rc4, /^\.class public Lo0000\/OooO0o;$/m);
+  assert.match(rc4, /^\.class public Lo0000OOo\/OooO;$/m);
   assert.match(rc4, /^\.method public constructor <init>\(Ljava\/lang\/String;\)V$/m);
 
-  const javaNames = ['o000oo00.OooO0OO', 'o0Ooo00o.OooOOOO',
-    'o000o0O0.OooOO0O', 'o0oOOooo.o0O0OOO0', 'o0000.OooO0o'];
+  const javaNames = ['o000oooo.o0O0O00', 'o0Ooo0oo.o000O0O0',
+    'o000oo0O.o0OoOo0', 'o0oOoO.o000OO', 'o0000OOo.OooO'];
   assert.ok(javaNames.every((name) => !/[L/;]/.test(name)), 'Java reflection names contain no Smali wrapper characters');
-  assert.match(bootstrap, /Class\.forName\("o000oo00\.OooO0OO"/);
-  assert.match(bootstrap, /classFor\("o0Ooo00o\.OooOOOO"\)[\s\S]*getMethod\("OooO0Oo", contextType\)/);
-  assert.match(bootstrap, /invokeStatic\("o000o0O0\.OooOO0O", "OooOO0"\)/);
-  assert.match(bootstrap, /invokeStatic\("o0oOOooo\.o0O0OOO0", "OooO0oO"\)/);
-  assert.match(bootstrap, /invokeStatic\("o0oOOooo\.o0O0OOO0", "OooO0o"\)/);
+  assert.match(bootstrap, /Class\.forName\("o000oooo\.o0O0O00"/);
+  assert.match(bootstrap, /classFor\("o0Ooo0oo\.o000O0O0"\)[\s\S]*getMethod\("OooO0Oo", contextType\)/);
+  assert.match(bootstrap, /invokeStatic\("o000oo0O\.o0OoOo0", "OooOO0"\)/);
+  assert.match(bootstrap, /invokeStatic\("o0oOoO\.o000OO", "OooO0oO"\)/);
+  assert.match(bootstrap, /invokeStatic\("o0oOoO\.o000OO", "OooO0o"\)/);
   assert.match(bootstrap, /getMethod\("OooO0O0", String\.class\)\.invoke\(null, String\.valueOf\(versionCode\)\)/);
-  assert.match(network, /RAW_BRIDGE_CLASS = "Lo0oOoO0\/OooOo00;"/);
-  assert.match(network, /getField\("o00OOoo"\)/);
-  assert.match(rc4Runtime, /RC4_CLASS = "o0000\.OooO0o"/);
+  assert.match(network, /RAW_BRIDGE_CLASS = "Lo0oOoo\/o000O0o;"/);
+  assert.match(network, /getField\("o00OOooO"\)/);
+  assert.match(rc4Runtime, /RC4_CLASS = "o0000OOo\.OooO"/);
 
   for (const stale of ['Lo0OOOoO0/OooO0O0;', 'Lo000OO0o/OooO0O0;', 'com.zybang.privacy.OooO0O0', 'com.zuoyebang.baseutil.OooO00o']) {
     assert.equal(bootstrap.includes(stale), false, `stale binding ${stale} is not used by production reflection`);
@@ -131,13 +131,13 @@ test('E43 keeps its synchronous false,false request path and Volley result handl
     root,
     'smali_classes3/com/baidu/homework/common/net/OooOo00.smali',
     'Lcom/baidu/homework/common/net/OooOo00;',
-    'public static Oooo0oo(Lo000oo00/OooO0OO;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
+    'public static Oooo0oo(Lo000oooo/o0O0O00;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
   );
-  assert.match(source, /OoooooO\(Lo000oo00\/OooO0OO;Lcom\/android\/volley\/o0OoOo0\$OooO0O0;Lcom\/android\/volley\/o0OoOo0\$OooO00o;\)Lo000o0Oo\/OooOO0O;/);
-  assert.match(source, /OooOOO0:Lcom\/baidu\/homework\/common\/net\/NetContext;[\s\S]*NetContext;->OooO00o\(\)Lo000o0Oo\/OooOO0;/);
-  assert.match(source, /Lo000o0Oo\/OooOO0;->OooO00o\(Lcom\/android\/volley\/Request;\)Lcom\/android\/volley\/Oooo0;/);
+  assert.match(source, /ooOO\(Lo000oooo\/o0O0O00;Lcom\/android\/volley\/o0OoOo0\$OooO0O0;Lcom\/android\/volley\/o0OoOo0\$OooO00o;\)Lo000ooO0\/OooO;/);
+  assert.match(source, /OooOOO0:Lcom\/baidu\/homework\/common\/net\/NetContext;[\s\S]*NetContext;->OooO00o\(\)Lo000ooO0\/OooO0o;/);
+  assert.match(source, /Lo000ooO0\/OooO0o;->OooO00o\(Lcom\/android\/volley\/Request;\)Lcom\/android\/volley\/Oooo0;/);
   assert.match(source, /o0OoOo0;->OooO0O0\(\)Z/);
-  assert.match(source, /Ooooo0o\(Lcom\/android\/volley\/VolleyError;Lo000o0Oo\/OooOO0O;\)V/);
+  assert.match(source, /OooooOo\(Lcom\/android\/volley\/VolleyError;Lo000ooO0\/OooO;\)V/);
   assert.doesNotMatch(source, /return-void/);
 });
 
@@ -163,7 +163,7 @@ test('E20 registers only the active v2 bridge owner before dispatch and complete
     'public onAction(Landroid/app/Activity;Lorg/json/JSONObject;Lcom/baidu/homework/common/ui/widget/HybridWebView$OooOo;)V',
   );
   assert.match(method, /registerV2BridgeInput\(Ljava\/lang\/Object;Ljava\/lang\/Object;Ljava\/lang\/Object;Ljava\/lang\/Object;Ljava\/lang\/String;\)Z/);
-  assert.match(method, /if-eqz v2, :slim_v2_reject_unowned_raw[\s\S]*?callback\(Lcom\/baidu\/homework\/common\/ui\/widget\/HybridWebView\$OooOo;Z\)V[\s\S]*?return-void[\s\S]*?EncryptNet;->OooOOO0/);
+  assert.match(method, /if-eqz v6, :slim_v2_reject_unowned_raw[\s\S]*?callback\(Lcom\/baidu\/homework\/common\/ui\/widget\/HybridWebView\$OooOo;Z\)V[\s\S]*?return-void[\s\S]*?EncryptNet;->OooOOO0/);
 });
 
 test('E18 creates the school-list parent only at the real Activity-backed request site', async (t) => {
@@ -226,6 +226,15 @@ test('E18 and E20 wire all reviewed parser owners and revoke them at view teardo
   for (const method of [v2Root, dxRoot]) {
     assert.match(method, /registerKnownTeachingStaticInput[\s\S]*EncryptNet;->OooOOO0/, 'each static plugin request is owner-registered before dispatch');
   }
+  const v2Before = await readSmaliMethod(root, v2FragmentPath, 'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2;', 'private final o000o00o(Ljava/lang/String;)V');
+  const callback = 'new-instance v1, Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$OooO;';
+  const callbackAt = v2Root.indexOf(callback);
+  assert.ok(v2Root.indexOf('registerKnownTeachingStaticInput') < callbackAt,
+    'V2 owner registration finishes before allocating the callback and binding its constructor arguments');
+  const callbackTail = v2Root.slice(callbackAt);
+  assert.equal(callbackTail, v2Before.slice(v2Before.indexOf(callback)), 'the actual constructor and dispatch keep every original register');
+  assert.match(callbackTail.replace(/^\s*\.line \d+$/gm, ''),
+    /move-object v2, p0\s+move-object v5, p1\s+invoke-direct\/range \{v1 \.\. v6\}, [^\n]+ScheduleImportFragmentV2\$OooO;-><init>\(L[^;]+\/ScheduleImportFragmentV2;ILjava\/lang\/String;Ljava\/lang\/String;Lcom\/google\/gson\/JsonObject;\)V/);
   assert.match(dxAction, /registerDxBridgeInput[\s\S]*callback\(Lcom\/baidu\/homework\/common\/ui\/widget\/HybridWebView\$OooOo;Z\)V[\s\S]*return-void/);
   assert.match(dxTeardown, /revokeOwner\(Ljava\/lang\/Object;\)I[\s\S]*iput-boolean v0/);
   assert.match(dxTeardown, /revokeOwner\(Ljava\/lang\/Object;\)I[\s\S]*CookieManager;->getInstance/);
@@ -263,12 +272,12 @@ test('E53 patch binds redirect changes to the claimed bootstrap Request identity
   const result = await applyPatchSpec({ root: fixtureRoot, specPath });
   const method = await readSmaliMethod(fixtureRoot, transportPath, transportClass, transportMethod);
   const antispam = await readSmaliMethod(
-    fixtureRoot, antispamPath, 'Lo0oOOooo/o0O0o000;',
+    fixtureRoot, antispamPath, 'Lo0oOoO/o000;',
     'public static OooO0O0(Ljava/lang/String;)Lcom/baidu/homework/common/net/model/v1/PlutoAntispam;',
   );
   const synchronous = await readSmaliMethod(
     fixtureRoot, syncNetPath, 'Lcom/baidu/homework/common/net/OooOo00;',
-    'public static Oooo0oo(Lo000oo00/OooO0OO;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
+    'public static Oooo0oo(Lo000oooo/o0O0O00;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
   );
   assert.equal(result.operations.length, 8);
   const parserLifecycle = await readSmaliMethod(
@@ -390,28 +399,28 @@ test('E16 runs the owner-bound bootstrap before crypto and routes failures to ca
   );
   const apiEntry = await readSmaliMethod(
     fixtureRoot, paths[0], 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;',
-    'public final OooO0oo(Lo000oo00/OooO0OO;Lkotlin/jvm/functions/Function1;)V',
+    'public final OooO0oo(Lo000oooo/o0O0O00;Lkotlin/jvm/functions/Function1;)V',
   );
   const dualEntry = await readSmaliMethod(
     fixtureRoot, paths[0], 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;',
-    'private final OooO0oV(Lo000oo00/OooO0OO;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
+    'private final OooO0oV(Lo000oooo/o0O0O00;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
   );
   const apiCaller = await readSmaliMethod(
     fixtureRoot, paths[0], 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;',
-    'public static final OooOOO0(Landroid/content/Context;Lo000oo00/OooO0OO;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V',
+    'public static final OooOOO0(Landroid/content/Context;Lo000oooo/o0O0O00;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V',
   );
   const suspendCaller = await readSmaliMethod(
     fixtureRoot, paths[0], 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;',
-    'public final OooOOo0(Landroid/content/Context;Lo000oo00/OooO0OO;LoO0OOoO0/OooOo00;)Ljava/lang/Object;',
+    'public final OooOOo0(Landroid/content/Context;Lo000oooo/o0O0O00;LoO000OoO/OooO;)Ljava/lang/Object;',
   );
   const encryptNetSource = await readFile(path.join(fixtureRoot, paths[0]), 'utf8');
   const abiContract = {
     classDescriptor: 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;',
-    targetMethodDescriptor: 'OooO0oV(Lo000oo00/OooO0OO;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
+    targetMethodDescriptor: 'OooO0oV(Lo000oooo/o0O0O00;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
     callers: [
-      { methodDescriptor: 'public final OooO0oo(Lo000oo00/OooO0OO;Lkotlin/jvm/functions/Function1;)V' },
-      { methodDescriptor: 'public static final OooOOO0(Landroid/content/Context;Lo000oo00/OooO0OO;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V' },
-      { methodDescriptor: 'public final OooOOo0(Landroid/content/Context;Lo000oo00/OooO0OO;LoO0OOoO0/OooOo00;)Ljava/lang/Object;' },
+      { methodDescriptor: 'public final OooO0oo(Lo000oooo/o0O0O00;Lkotlin/jvm/functions/Function1;)V' },
+      { methodDescriptor: 'public static final OooOOO0(Landroid/content/Context;Lo000oooo/o0O0O00;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V' },
+      { methodDescriptor: 'public final OooOOo0(Landroid/content/Context;Lo000oooo/o0O0O00;LoO000OoO/OooO;)Ljava/lang/Object;' },
     ],
   };
   assert.equal(assertPrivateInvokeAbi(encryptNetSource, abiContract, paths[0]), true,
@@ -422,19 +431,19 @@ test('E16 runs the owner-bound bootstrap before crypto and routes failures to ca
     'crypto failures are delivered once and cancellation remains cancellation');
   assert.match(networkCallback, /instance-of v0, p1, Ljava\/lang\/Throwable;[\s\S]*TeachingBootstrap;->reportNetworkFailure\(Ljava\/lang\/Object;Ljava\/lang\/Throwable;\)V[\s\S]*:slim_encrypt_success_callback/,
     'the existing NetError listener receives bootstrap/crypto failures and success stays separate');
-  assert.match(coroutineCallback, /createFailure\(Ljava\/lang\/Throwable;\)Ljava\/lang\/Object;[\s\S]*Lkotlin\/Result;->box-impl\(Ljava\/lang\/Object;\)Lkotlin\/Result;[\s\S]*Lkotlinx\/coroutines\/Oooo000;->OooO0oo\(Ljava\/lang\/Object;Lkotlin\/jvm\/functions\/Function1;\)V[\s\S]*:slim_encrypt_resume_success/,
+  assert.match(coroutineCallback, /createFailure\(Ljava\/lang\/Throwable;\)Ljava\/lang\/Object;[\s\S]*Lkotlin\/Result;->box-impl\(Ljava\/lang\/Object;\)Lkotlin\/Result;[\s\S]*Lkotlinx\/coroutines\/Oooo000;->OooO0oO\(Ljava\/lang\/Object;Lkotlin\/jvm\/functions\/Function1;\)V[\s\S]*:slim_encrypt_resume_success/,
     'suspend callers receive a boxed failed Kotlin Result, matching the original NetError listener, instead of a success callback');
   assert.doesNotMatch(coroutineCallback, /resumeWith\(Ljava\/lang\/Object;\)V/,
     'bootstrap/crypto failures never resume the caller exceptionally; the original API returns Result and callers do not catch');
-  assert.match(apiEntry, /public final OooO0oo\([\s\S]*OooO0oV\(Lo000oo00\/OooO0OO;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;\)V/,
+  assert.match(apiEntry, /public final OooO0oo\([\s\S]*OooO0oV\(Lo000oooo\/o0O0O00;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;\)V/,
     'the old binary entry remains and delegates with a null error callback, preserving its success-only contract');
-  assert.match(dualEntry, /new-instance v4,[\s\S]*-><init>\(Lo000oo00\/OooO0OO;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;LoO0OOoO0\/OooOo00;\)V/,
+  assert.match(dualEntry, /new-instance v4,[\s\S]*-><init>\(Lo000oooo\/o0O0O00;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;LoO000OoO\/OooO;\)V/,
     'the new private entry carries separate success and failure callbacks into the coroutine');
-  assert.match(apiCaller, /OooO0oV\(Lo000oo00\/OooO0OO;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;\)V/);
-  assert.match(suspendCaller, /OooO0oV\(Lo000oo00\/OooO0OO;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;\)V/);
+  assert.match(apiCaller, /OooO0oV\(Lo000oooo\/o0O0O00;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;\)V/);
+  assert.match(suspendCaller, /OooO0oV\(Lo000oooo\/o0O0O00;Lkotlin\/jvm\/functions\/Function1;Lkotlin\/jvm\/functions\/Function1;\)V/);
   assert.match(`${apiEntry}\n${apiCaller}\n${suspendCaller}`, /invoke-direct(?:\/range)?\s+\{[^}]+\}, Lcom\/suda\/yzune\/wakeupschedule\/networking\/EncryptNet;->OooO0oV/,
     'private instance calls use invoke-direct at the old entry and both migrated sites');
-  assert.doesNotMatch(`${apiCaller}\n${suspendCaller}`, /->OooO0o\(Lo000oo00\/OooO0OO;Lkotlin\/jvm\/functions\/Function1;\)V/,
+  assert.doesNotMatch(`${apiCaller}\n${suspendCaller}`, /->OooO0o\(Lo000oooo\/o0O0O00;Lkotlin\/jvm\/functions\/Function1;\)V/,
     'no reachable API or suspend caller remains on the legacy success-only entry');
   assert.match(buildInput, /:slim_build_encrypt_input_report_error[\s\S]*\$errorCallback:Lkotlin\/jvm\/functions\/Function1;[\s\S]*if-eqz v1, :slim_build_encrypt_input_rethrow/,
     'only the separate failure callback receives build errors; legacy callers rethrow when no error callback exists');
@@ -453,7 +462,7 @@ test('E16 runs the owner-bound bootstrap before crypto and routes failures to ca
     assert.notEqual(changed, encryptNetSource, `${name} mutates the real patched EncryptNet class`);
     assert.throws(() => assertPrivateInvokeAbi(changed, abiContract, paths[0]), undefined, `${name} violates the private call ABI`);
   }
-  const failureResumeEdge = 'Lkotlinx/coroutines/Oooo000;->OooO0oo(Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V';
+  const failureResumeEdge = 'Lkotlinx/coroutines/Oooo000;->OooO0oO(Ljava/lang/Object;Lkotlin/jvm/functions/Function1;)V';
   const failureResumeLine = coroutineCallback.split('\n').find((line) => line.includes(failureResumeEdge));
   assert.ok(failureResumeLine, 'the patched callback contains the concrete continuation failure edge');
   const mutations = [
@@ -494,9 +503,9 @@ test('E43 owner preflight rejects native signature sentinels before appending th
   await applyPatchSpec({ root: fixtureRoot, specPath });
   const method = await readSmaliMethod(
     fixtureRoot, relative, 'Lcom/baidu/homework/common/net/OooOo00;',
-    'public static OooO(Lo000oo00/OooO0OO;)Ljava/lang/String;',
+    'public static OooO(Lo000oooo/o0O0O00;)Ljava/lang/String;',
   );
-  assert.ok(method.indexOf('requireReadyForInput(Ljava/lang/Object;)V') < method.indexOf('OooOO0(Lo000oo00/OooO0OO;Ljava/util/ArrayList;)Ljava/lang/String;'),
+  assert.ok(method.indexOf('requireReadyForInput(Ljava/lang/Object;)V') < method.indexOf('OooOO0(Lo000oooo/o0O0O00;Ljava/util/ArrayList;)Ljava/lang/String;'),
     'owner-bound crypto readiness is checked before request signing');
   assert.ok(method.indexOf('requireUsableSignature(Ljava/lang/Object;)V') < method.indexOf('const-string v0, "&sign="'),
     'empty/error/init_error/so_error signing results cannot be appended to a business URL');
@@ -533,7 +542,7 @@ test('E31 defers DX raw and encrypted requests off the WebView caller and transf
 
   const requestMethod = await readSmaliMethod(
     fixtureRoot, dxPath, 'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1;',
-    'public final o00oOoo(Landroid/content/Context;ZLo000oo00/OooO0OO;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)Lcom/android/volley/Request;',
+    'public final o00oOoo(Landroid/content/Context;ZLo000oooo/o0O0O00;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)Lcom/android/volley/Request;',
   );
   const webAction = await readSmaliMethod(
     fixtureRoot, bridgePath, 'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1$onViewCreated$7;',
