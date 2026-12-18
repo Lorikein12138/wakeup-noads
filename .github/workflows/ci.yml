@@ -60,24 +60,43 @@ jobs:
           "PowerShell $($PSVersionTable.PSVersion)"
           & $nodePath --version
 
-          foreach ($file in @(
-            'tests/patch-engine.test.mjs',
-            'tests/version-naming.test.mjs',
+          $files = @(
             'tests/signing-input.test.mjs',
-            'tests/signing-password.test.mjs'
-          )) {
+            'tests/signing-password.test.mjs',
+            'tests/patch-engine.test.mjs',
+            'tests/version-naming.test.mjs'
+          )
+          # Each file uses independent fixtures; keep tests within a file serial.
+          $results = @($files | ForEach-Object -ThrottleLimit 2 -Parallel {
+            $ErrorActionPreference = 'Stop'
+            $PSNativeCommandUseErrorActionPreference = $false
+            $file = $_
+            $output = @(& $using:nodePath --test --test-concurrency=1 --test-reporter=tap $file 2>&1)
+            [pscustomobject]@{ File = $file; ExitCode = $LASTEXITCODE; Output = $output }
+          })
+          $failures = @()
+          foreach ($file in $files) {
+            $result = @($results | Where-Object File -CEQ $file)
+            if ($result.Count -ne 1) {
+              $failures += "Missing or duplicate test result for $file"
+              continue
+            }
             Write-Output "Running $file"
-            $output = @(& $nodePath --test --test-concurrency=1 --test-reporter=tap $file)
+            $output = $result[0].Output
             $output | Write-Output
-            if (-not ($output -cmatch '^# tests [1-9][0-9]*$') -or
-                -not ($output -cmatch '^# pass [1-9][0-9]*$') -or
+            $tests = @($output -cmatch '^# tests [1-9][0-9]*$')
+            $passed = @($output -cmatch '^# pass [1-9][0-9]*$')
+            if ($result[0].ExitCode -ne 0 -or
+                $tests.Count -ne 1 -or $passed.Count -ne 1 -or
+                $tests[0].Substring(8) -cne $passed[0].Substring(7) -or
                 -not ($output -cmatch '^# fail 0$') -or
                 -not ($output -cmatch '^# cancelled 0$') -or
                 -not ($output -cmatch '^# skipped 0$') -or
                 -not ($output -cmatch '^# todo 0$')) {
-              throw "$file did not complete with zero failed, cancelled, skipped or todo tests"
+              $failures += "$file did not complete with all tests passed"
             }
           }
+          if ($failures.Count -gt 0) { throw ($failures -join "`n") }
 
   java-runtime-tests:
     name: Java Runtime Tests
