@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "baseline": {
-    "versionName": "6.9.0",
-    "versionCode": 580,
-    "path": "baseline/wakeup-v6.9.0.apk",
-    "sha256": "CD5F58441D3AE50EADDF41964A5D0620A658AEAFB0CF46C905E01103E9054FE7"
+    "versionName": "6.9.2",
+    "versionCode": 582,
+    "path": "baseline/wakeup-v6.9.2.apk",
+    "sha256": "F8598D41DB7752822823B287D3F911EF3F5CA19D3CE4BFBDFFFE198446564C7C"
   },
   "routeEntrypoints": [
     {
@@ -1445,7 +1445,7 @@
     "Unlisted methods in protected classes are still compared; the operation allowlist never exempts a whole class or directory."
   ],
   "baselineMethodInventory": {
-    "baselineSha256": "CD5F58441D3AE50EADDF41964A5D0620A658AEAFB0CF46C905E01103E9054FE7",
+    "baselineSha256": "F8598D41DB7752822823B287D3F911EF3F5CA19D3CE4BFBDFFFE198446564C7C",
     "fileCount": 374,
     "methodCount": 2294,
     "invokeEdgeCount": 10533,
@@ -125002,7 +125002,7 @@
   },
   "methodInventorySha256": "2D46F4E245938CDCDC6984CD857552D59FD389DA4E911FB3915129125D7D73DD",
   "revisionNotes": [
-    "6.9.0 covers the complete scheduleimport tree and direct Intent builders for school link selection and parser login."
+    "6.9.2 retains the byte-identical 6.9.0 DEX files, resources and native libraries, including school link selection and parser login."
   ],
   "normalizationVersion": 2
 }
