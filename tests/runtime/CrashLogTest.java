@@ -627,6 +627,25 @@ public final class CrashLogTest {
             } finally { LogPage.deleteSnapshotForTest(snapshot); }
             check(Arrays.equals(sourceBefore, Files.readAllBytes(((File) largeEntry.handle).toPath())), "historical/source bytes remain unchanged after view, copy, and snapshot");
 
+            LogStore.Entry emptyFile = large.add("crash-20261012-010206-005-12.txt", 6000L, "");
+            Object owner = new Object();
+            ManualHost previewHost = new ManualHost();
+            LogPage.Controller previewController = new LogPage.Controller(owner, largeStore, previewHost);
+            previewController.present(); previewHost.runAllIo();
+            previewController.select(emptyFile); previewHost.runAllIo();
+            check(lastState(previewHost.states).preview.isEmpty() && "日志文件为空".equals(lastState(previewHost.states).previewNotice),
+                "an empty file has a distinct preview notice");
+            previewController.select(largeEntry); previewHost.runAllIo();
+            previewController.exportSelected(root); previewHost.runAllIo();
+            check(LogPage.PREVIEW_TRUNCATED.equals(lastState(previewHost.states).previewNotice)
+                && "请选择本地保存位置".equals(lastState(previewHost.states).message),
+                "the file picker does not overwrite the truncation warning");
+            previewController.onActivityResult(owner, LogPage.EXPORT_REQUEST_CODE, 0, null);
+            check(LogPage.PREVIEW_TRUNCATED.equals(lastState(previewHost.states).previewNotice)
+                && expectedPreview.equals(lastState(previewHost.states).preview) && !lastState(previewHost.states).exportPending,
+                "cancelling export keeps the truncated preview and restores actions");
+            previewController.close();
+
             LogStore.Entry missing = largeEntry;
             check(((File) missing.handle).delete(), "fixture entry is removed to model a disappeared source");
             boolean missingFailed = false;
@@ -954,11 +973,19 @@ public final class CrashLogTest {
             ManualHost backHost = new ManualHost(); Object backOwner = new Object();
             LogPage.Controller backController = new LogPage.Controller(backOwner, store, backHost);
             readyController(backController, backHost, a);
-            backController.exportSelected(root); backHost.runNextIo();
+            backController.exportSelected(root);
+            backController.back();
+            check(lastState(backHost.states).detail && last(backHost.toasts).equals("导出进行中，请稍候"),
+                "back during preparation keeps the detail and its pending snapshot request");
+            backHost.runNextIo();
+            check(backHost.launchCount == 1, "back during preparation still allows a single picker launch");
             backController.onActivityResult(backOwner, LogPage.EXPORT_REQUEST_CODE, LogPage.RESULT_OK, new FakeUri("content"));
             backController.back(); backHost.runNextIo();
-            check(!backHost.toasts.contains("导出成功") && !backHost.states.get(backHost.states.size() - 1).detail,
-                "returning to the list invalidates the previous detail result");
+            check(backHost.toasts.contains("导出成功") && lastState(backHost.states).detail
+                && countText(backHost.toasts, "导出进行中，请稍候") == 2,
+                "back during writing preserves the result for the open detail");
+            backController.back();
+            check(!lastState(backHost.states).detail, "back returns to the list once export has completed");
             backController.close();
 
             ManualHost beforeOpenHost = new ManualHost(); Object reopenOwner = new Object();
@@ -1119,9 +1146,9 @@ public final class CrashLogTest {
             LogPage.Controller controller = new LogPage.Controller(owner, closeStore, selectHost);
             controller.present(); selectHost.runAllIo(); controller.select(closeEntry); selectHost.runAllIo();
             check(selectHost.copyCalls == 0 && lastState(selectHost.states).preview.isEmpty()
-                && lastState(selectHost.states).message.equals("日志已消失或不可读取，请刷新重试"),
+                && lastState(selectHost.states).previewNotice.equals("日志已消失或不可读取，请刷新重试"),
                 "Controller.select turns input close failure into the fixed unreadable state (actual="
-                    + lastState(selectHost.states).message + ", preview=" + lastState(selectHost.states).preview.length() + ")");
+                    + lastState(selectHost.states).previewNotice + ", preview=" + lastState(selectHost.states).preview.length() + ")");
             controller.copySelected(); selectHost.runAllIo();
             check(selectHost.copyCalls == 0 && !selectHost.toasts.contains("已复制")
                 && last(selectHost.toasts).equals("复制失败：日志不可读取"),
@@ -1542,6 +1569,8 @@ public final class CrashLogTest {
             LogPage.setAndroidUiCallsForTest(ui);
             FakeSettingsActivity activity = new FakeSettingsActivity(external, cache, 1, true);
             Object originalToolbar = activity.toolbar;
+            FakeLayoutParams toolbarLayout = (FakeLayoutParams) activity.toolbar.layoutParams;
+            check(toolbarLayout.scrollFlags == 3, "the official toolbar initially scrolls and re-enters");
             Object originalRecycler = activity.recycler;
             Object originalParams = activity.recycler.getLayoutParams();
             Object originalBehavior = ((FakeLayoutParams) originalParams).behavior;
@@ -1553,13 +1582,16 @@ public final class CrashLogTest {
                 "repeated Activity attach reuses one native page, one API 33 callback and one inset request");
             int beforeRepeatedOpen = ui.lastScroll.addViewCalls;
             registeredHost(activity).open();
+            check(toolbarLayout.scrollFlags == 0 && toolbarLayout.scrollFlagWrites == 1
+                && activity.toolbar.layoutParams == toolbarLayout && activity.toolbar.layoutWrites == 1,
+                "the log host pins its original toolbar and reapplies the AppBar layout once");
             check(activity.toolbar == originalToolbar && activity.toolbar.text.equals("本地日志")
                 && activity.toolbar.parent == activity.appBar && activity.appBar.parent == activity.coordinator
                 && activity.factoryCalls == 0 && activity.supportActionBarCalls == 0
                 && countClass(activity.coordinator, "com.google.android.material.appbar.AppBarLayout") == 1
                 && activity.recycler == originalRecycler && activity.recycler.parent == null
                 && activity.coordinator.removeViewCalls == 1 && ui.lastScroll.addViewCalls == beforeRepeatedOpen
-                && ui.lastScroll.layoutParams == originalParams && ((FakeLayoutParams) ui.lastScroll.layoutParams).behavior == originalBehavior,
+                && ((FakeView) ui.lastScroll.parent).layoutParams == originalParams && ((FakeLayoutParams) originalParams).behavior == originalBehavior,
                 "production page reuses the attached base Toolbar and Recycler layout objects without factory, action-bar reset, duplicate removal, or duplicate body");
             check(ui.attributes.equals(Arrays.asList("android:colorBackground", "io.github.wakeupnoads:colorSurface",
                     "io.github.wakeupnoads:colorOnSurface", "io.github.wakeupnoads:colorOnSurfaceVariant",
@@ -1583,15 +1615,15 @@ public final class CrashLogTest {
                 "the refresh action is a single toolbar icon and the list body carries no refresh button");
             check(activity.toolbar.text.equals("本地日志"), "the visible base Toolbar receives the list title");
             check(verifyRenderedTheme(ui.lastBody, 1), "actual production list render binds surface, foreground, divider, and partial-source colors");
-            FakeView rootView = ui.lastScroll;
+            FakeView rootView = (FakeView) ui.lastScroll.parent;
             FakeView bodyView = ui.lastBody;
             LogPage.applyPageInsets(activity, rootView, new LogPage.PageInsets(10, 24, 12, 30, 0));
-            check(Arrays.equals(rootView.padding, new int[] { 10, 3, 12, 0 })
-                && Arrays.equals(bodyView.padding, new int[] { 16, 8, 16, 42 }),
-                "production inset bridge sends system-bar sides to the root and system bottom to the content baseline");
+            check(Arrays.equals(rootView.padding, new int[] { 10, 3, 12, 30 })
+                && Arrays.equals(bodyView.padding, new int[] { 16, 8, 16, 12 }),
+                "system insets protect the entire content host including the fixed action bar");
             LogPage.applyPageInsets(activity, rootView, new LogPage.PageInsets(10, 24, 12, 30, 0));
-            check(Arrays.equals(rootView.padding, new int[] { 10, 3, 12, 0 })
-                && Arrays.equals(bodyView.padding, new int[] { 16, 8, 16, 42 }),
+            check(Arrays.equals(rootView.padding, new int[] { 10, 3, 12, 30 })
+                && Arrays.equals(bodyView.padding, new int[] { 16, 8, 16, 12 }),
                 "repeating system-bar insets does not accumulate content padding or add a second top inset");
             LogPage.applyPageInsets(activity, rootView, new LogPage.PageInsets(14, 25, 16, 28, 280));
             check(Arrays.equals(rootView.padding, new int[] { 14, 3, 16, 280 })
@@ -1605,17 +1637,19 @@ public final class CrashLogTest {
 
             LogPage.Controller controller = registeredController(activity);
             LogStore.Entry entry = controllerResult(controller).entries.get(0);
+            ui.lastScroll.scrollY = 516;
             controller.select(entry);
             ui.awaitRenderCount(3);
+            awaitControllerIo(controller);
             ui.awaitBodyText(longName);
             check(activity.toolbar.text.equals("日志详情") && toolbarRefreshButton(activity.toolbar).visibility == 8,
                 "the visible base Toolbar receives the detail title and hides the list refresh icon");
-            check(containsText(ui.lastBody, longName), "detail body keeps the complete selected filename");
+            check(containsText(ui.lastBody, longName) && ui.lastScroll.scrollY == 0, "detail opens at the top with the complete filename");
             check(verifyRenderedTheme(ui.lastBody, 1), "actual production detail controls keep the Activity theme colors");
             int beforeBack = ui.renderCount;
             ui.platformBack.run();
             ui.awaitRenderCount(beforeBack + 1);
-            check(activity.toolbar.text.equals("本地日志") && ui.finishCount == 0,
+            check(activity.toolbar.text.equals("本地日志") && ui.finishCount == 0 && ui.lastScroll.scrollY == 516,
                 "the API 33 dispatcher callback uses Controller.back to return from detail to list");
 
             int beforeDestroyWrites = ui.paddingWrites;
@@ -1746,14 +1780,31 @@ public final class CrashLogTest {
                     "failed detail message uses the same theme secondary color");
                 detailController.detach();
 
-                FixtureSource emptySource = new FixtureSource("app", "应用目录", new File(root, "empty"));
+                CountDownLatch scanEntered = new CountDownLatch(1);
+                CountDownLatch allowScan = new CountDownLatch(1);
+                FixtureSource emptySource = new FixtureSource("app", "应用目录", new File(root, "empty")) {
+                    @Override public LogStore.Scan scan() throws Exception {
+                        scanEntered.countDown();
+                        if (!allowScan.await(5, java.util.concurrent.TimeUnit.SECONDS)) throw new IOException("scan gate timed out");
+                        return super.scan();
+                    }
+                };
                 FakeAndroidUiCalls emptyUi = new FakeAndroidUiCalls(themeId, 32);
                 FakeSettingsActivity emptyActivity = new FakeSettingsActivity(root, cache, themeId, true);
                 LogPage.Controller emptyController = startNativeController(emptyActivity,
                     new LogStore(Collections.<LogStore.Source>singletonList(emptySource)), emptyUi);
+                FakeView loading;
+                try {
+                    check(scanEntered.await(5, java.util.concurrent.TimeUnit.SECONDS), "the initial log scan reaches the source");
+                    loading = findView((FakeView) emptyUi.lastScroll.parent, "正在读取日志列表…");
+                    check(loading != null && loading.visibility == 0 && !emptyUi.bodyContainsText("暂无日志")
+                        && toolbarRefreshButton(emptyActivity.toolbar).visibility == 8,
+                        "initial list I/O shows progress without empty content or premature actions");
+                } finally { allowScan.countDown(); }
                 emptyUi.awaitRenderCount(1);
                 emptyUi.awaitBodyText(LOG_FOOTER);
-                check(verifyRenderedTheme(emptyUi.lastBody, themeId) && emptyUi.bodyContainsText("暂无日志")
+                check(loading.visibility == 8 && toolbarRefreshButton(emptyActivity.toolbar).visibility == 0
+                    && verifyRenderedTheme(emptyUi.lastBody, themeId) && emptyUi.bodyContainsText("暂无日志")
                     && emptyUi.bodyContainsText(LogPage.EMPTY_HINT)
                     && countClass(emptyUi.lastBody, "android.widget.ImageView") == 1
                     && countClass(emptyUi.lastBody, "com.google.android.material.card.MaterialCardView") == 0,
@@ -2041,6 +2092,29 @@ public final class CrashLogTest {
             List<LogStore.Entry> entries = controllerResult(controller).entries;
             check(entries.size() == 3, "the controller lists the three fixtures");
 
+            host.queueMain = true;
+            controller.refresh();
+            check("正在读取日志列表…".equals(lastState(host.states).message) && host.io.size() == 1,
+                "refresh publishes a busy state before the queued scan starts");
+            controller.longPress(entries.get(0));
+            controller.select(entries.get(1));
+            controller.copy(entries.get(0));
+            controller.exportAll(root);
+            controller.export(entries.get(1), root);
+            controller.requestDelete(entries);
+            controller.refresh();
+            check(!lastState(host.states).selecting && !lastState(host.states).detail && host.pendingConfirm == null
+                && host.io.size() == 1, "stale list actions cannot begin while a refresh is queued");
+            host.runNextIo();
+            controller.startSelection(null);
+            controller.exportAll(root);
+            check(host.io.isEmpty() && host.main.size() == 1 && !lastState(host.states).selecting,
+                "old list callbacks stay blocked until the main thread applies the refreshed result");
+            host.runAllMain();
+            host.queueMain = false;
+            check(lastState(host.states).message.isEmpty() && host.launchCount == 0 && host.copyCalls == 0,
+                "the refreshed list becomes interactive without starting any stale operation");
+
             controller.exportAll(root);
             controller.exportAll(root);
             check(host.io.size() == 1 && host.toasts.contains("已有导出正在处理"), "a second export-all while preparing is refused");
@@ -2077,9 +2151,9 @@ public final class CrashLogTest {
             state = host.states.get(host.states.size() - 1);
             check(!state.selecting && state.chosen.isEmpty() && !host.dismissed, "back leaves multi-select before closing the page");
 
-            controller.deleteAction();
+            controller.startSelection(null);
             state = host.states.get(host.states.size() - 1);
-            check(state.selecting && state.chosen.isEmpty(), "the list toolbar delete action enters multi-select with nothing chosen");
+            check(state.selecting && state.chosen.isEmpty(), "the list toolbar selection action enters multi-select with nothing chosen");
             int toasts = host.toasts.size();
             controller.deleteChosen();
             controller.exportChosen(root);
@@ -2090,14 +2164,16 @@ public final class CrashLogTest {
             controller.exportChosen(root);
             host.runAllIo();
             state = host.states.get(host.states.size() - 1);
-            check(host.launchCount == 2 && host.title.equals("wakeup-noads-" + entries.get(1).fileName) && !state.selecting,
-                "exporting one chosen log uses its own file name and leaves multi-select");
+            check(host.launchCount == 2 && host.title.equals("wakeup-noads-" + entries.get(1).fileName) && state.selecting,
+                "exporting one chosen log uses its own file name and preserves the selection");
             controller.longPress(entries.get(0));
             controller.deleteChosen();
             check(host.pendingConfirm == null && host.toasts.get(host.toasts.size() - 1).equals("已有导出正在处理"),
                 "deleting is refused while an export is waiting for its target");
             controller.onActivityResult(owner, LogPage.EXPORT_REQUEST_CODE, 0, null);
             host.runAllIo(); host.runAllCancellation(); host.runAllIo();
+            check(!lastState(host.states).exportPending && lastState(host.states).chosen.equals(Collections.singletonList(entries.get(1))),
+                "cancelling a save restores exactly the frozen selection");
             controller.exitSelection();
 
             controller.longPress(entries.get(2));
@@ -2138,14 +2214,20 @@ public final class CrashLogTest {
             controller.longPress(stuck);
             controller.deleteChosen(); host.acceptConfirm(); host.runAllIo();
             check(host.toasts.contains("删除失败，日志未改动") && ((File) stuck.handle).isFile()
-                && host.states.get(host.states.size() - 1).result.entries.size() == 1, "a failed delete is reported and keeps the log");
+                && lastState(host.states).result.entries.size() == 1 && lastState(host.states).actionsEnabled()
+                && lastState(host.states).chosen.equals(Collections.singletonList(stuck)),
+                "a failed delete keeps the original selection available for retry");
 
-            source.deletable = true;
+            controller.back();
             controller.select(stuck); host.runAllIo();
             check(host.states.get(host.states.size() - 1).detail, "the remaining log opens in detail");
+            controller.deleteSelected(); host.acceptConfirm(); host.runAllIo();
+            check(lastState(host.states).detail && lastState(host.states).selected == stuck && lastState(host.states).actionsEnabled(),
+                "a failed detail delete leaves the same preview available for retry");
+            source.deletable = true;
             controller.longPress(stuck);
             check(!host.states.get(host.states.size() - 1).selecting, "a long press does not start multi-select from detail");
-            controller.deleteAction();
+            controller.deleteSelected();
             check("删除 1 条日志".equals(host.confirmTitle), "the detail toolbar delete asks to delete the open log");
             host.acceptConfirm(); host.runAllIo();
             state = host.states.get(host.states.size() - 1);
@@ -2176,7 +2258,7 @@ public final class CrashLogTest {
             new LogStore(Collections.<LogStore.Source>singletonList(source)), host);
         controller.present(); host.runAllIo();
 
-        controller.deleteAction();
+        controller.startSelection(null);
         controller.toggle(listTarget);
         controller.deleteChosen();
         check("删除 1 条日志".equals(host.confirmTitle)
@@ -2194,13 +2276,13 @@ public final class CrashLogTest {
         controller.exitSelection();
         controller.select(detailTarget); host.runAllIo();
         check(host.states.get(host.states.size() - 1).detail, "the cancellation fixture opens the detail page");
-        controller.deleteAction();
+        controller.deleteSelected();
         check("删除 1 条日志".equals(host.confirmTitle) && host.io.isEmpty() && source.deleteCalls == 0,
             "detail deletion asks for confirmation without scheduling deletion I/O");
         host.cancelConfirm();
         check(host.io.isEmpty() && source.deleteCalls == 0 && ((File) listTarget.handle).isFile()
             && ((File) detailTarget.handle).isFile(), "cancelling detail deletion leaves both source files untouched");
-        controller.deleteAction();
+        controller.deleteSelected();
         check(host.pendingConfirm != null && host.io.isEmpty() && source.deleteCalls == 0,
             "detail deletion can be requested again after cancellation");
         host.cancelConfirm();
@@ -2230,13 +2312,20 @@ public final class CrashLogTest {
         check(host.states.get(host.states.size() - 1).chosen.equals(Arrays.asList(entries.get(2), entries.get(0))),
             "the selected-export fixture selects logs in reverse list order");
         controller.exportChosen(root);
-        check(host.io.size() == 1 && host.launchCount == 0, "selected export schedules one snapshot before opening the picker");
+        check(host.io.size() == 1 && host.launchCount == 0 && "正在准备完整日志…".equals(lastState(host.states).message),
+            "selected export shows preparation before opening the picker");
+        controller.back();
+        check(lastState(host.states).selecting && lastState(host.states).chosen.size() == 2
+            && last(host.toasts).equals("导出进行中，请稍候"), "back during batch export preserves the chosen logs");
         host.runAllIo();
-        check(host.launchCount == 1 && host.openedTargets == 0 && !host.states.get(host.states.size() - 1).selecting
+        check(host.launchCount == 1 && host.openedTargets == 0 && lastState(host.states).selecting
+            && "请选择本地保存位置".equals(lastState(host.states).message)
             && host.title.matches("wakeup-noads-logs-[0-9]{8}-[0-9]{6}\\.txt"),
-            "selected export opens one timestamped save request and exits multi-select");
+            "selected export waits for a save location with its selection intact");
         check(controller.onActivityResult(owner, LogPage.EXPORT_REQUEST_CODE,
             LogPage.RESULT_OK, new FakeUri("content")), "the selected export accepts its content URI");
+        check("正在写入日志…".equals(lastState(host.states).message) && lastState(host.states).exportPending,
+            "the pending write replaces the location prompt");
         host.runAllIo(); host.runAllCancellation(); host.runAllIo();
 
         String written = new String(host.target.toByteArray(), "UTF-8");
@@ -2250,7 +2339,7 @@ public final class CrashLogTest {
         check(written.contains("pid: 111111"), "the actual saved target contains the first selected content");
         check(written.contains("pid: 333333"), "the actual saved target contains the second selected content");
         check(!written.contains("pid: 222222"), "the actual saved target excludes the unselected content");
-        check(host.launchCount == 1 && host.openedTargets == 1 && host.target.closeCalls == 1
+        check(!lastState(host.states).selecting && host.launchCount == 1 && host.openedTargets == 1 && host.target.closeCalls == 1
             && host.toasts.contains("导出成功"),
             "the selected export opens, writes, closes, and completes exactly one save");
         check(((File) entries.get(0).handle).isFile() && ((File) entries.get(1).handle).isFile()
@@ -2274,7 +2363,7 @@ public final class CrashLogTest {
         controller.present(); host.runAllIo();
         check(controllerResult(controller).entries.size() == 2, "the partial-delete fixture lists both sources");
 
-        controller.deleteAction();
+        controller.startSelection(null);
         controller.toggle(deletedEntry);
         controller.toggle(failedEntry);
         controller.deleteChosen();
@@ -2338,8 +2427,8 @@ public final class CrashLogTest {
             flow + " export reports fixed preparation failure, never launches or succeeds, and cleans the failed snapshot");
 
         if (chosen) {
-            controller.longPress(entries.get(0));
-            controller.toggle(entries.get(1));
+            check(lastState(host.states).chosen.equals(entries.subList(0, 2)) && !lastState(host.states).exportPending,
+                "a failed preparation restores the selection for immediate retry");
             controller.exportChosen(cache);
         } else controller.exportAll(cache);
         host.runAllIo();
@@ -2418,18 +2507,27 @@ public final class CrashLogTest {
             ui.awaitBodyText("应用崩溃");
             // The JVM host runs posted UI callbacks on its I/O thread. The footer is appended last.
             ui.awaitBodyText(LOG_FOOTER);
+            awaitControllerIo(controller);
             assertLogGroupBeforeFooter(ui.lastBody, "ordinary list");
             assertNoSelectionActions(ui.lastBody, "ordinary list");
             List<FakeView> icons = toolbarIcons(activity.toolbar);
+            FakeView selectButton = findView(activity.toolbar, "选择");
+            FakeView host = (FakeView) ui.lastScroll.parent;
             check(icons.size() == 3 && icons.get(0).imageResource == 101 && icons.get(1).imageResource == 103 && icons.get(2).imageResource == 106
                 && "刷新".equals(icons.get(0).contentDescription) && "全部导出".equals(icons.get(1).contentDescription)
-                && "删除".equals(icons.get(2).contentDescription), "the toolbar carries refresh, export-all, and delete icons");
+                && "删除".equals(icons.get(2).contentDescription) && icons.get(2).visibility == 8
+                && selectButton != null && selectButton.visibility == 0, "the list offers selection instead of the detail delete icon");
             for (FakeView icon : icons) {
                 FakeLayoutParams params = (FakeLayoutParams) icon.layoutParams;
-                check(icon.clickListener instanceof FakeClickListener && icon.visibility == 0
+                check(icon.clickListener instanceof FakeClickListener && (icon == icons.get(2) || icon.visibility == 0)
                     && "androidx.appcompat.widget.Toolbar$LayoutParams".equals(params.className) && params.width == 48 && params.height == 48,
-                    "each list toolbar icon is visible, clickable, and sits in a 48dp Toolbar slot");
+                    "each toolbar icon is clickable and sits in a 48dp Toolbar slot");
             }
+            ((FakeClickListener) selectButton.clickListener).run();
+            check("已选 0 条".equals(activity.toolbar.text) && selectButton.visibility == 8 && findView(host, "全选").enabled
+                && !findView(host, "导出所选").enabled && !findView(host, "删除所选").enabled,
+                "selection starts with only select-all enabled");
+            controller.back();
             FakeView title = findTextContaining(ui.lastBody, "应用崩溃");
             FakeView row = (FakeView) ((FakeView) ((FakeView) title.parent).parent).parent;
             check(row.longClickListener instanceof FakeClickListener && countClass(row, "android.widget.ImageButton") == 2,
@@ -2442,8 +2540,13 @@ public final class CrashLogTest {
             assertSelectionActionOrder(ui.lastBody, false, "one selected log");
             check(countClass(ui.lastBody, "com.google.android.material.checkbox.MaterialCheckBox") == 3
                 && countClass(ui.lastBody, "android.widget.ImageButton") == 0
-                && findView(ui.lastBody, "全选") != null && findView(ui.lastBody, "导出所选") != null && findView(ui.lastBody, "删除所选") != null,
-                "multi-select rows carry checkboxes and the body shows select-all, export, and delete actions");
+                && findView(host, "全选").enabled && findView(host, "导出所选").enabled && findView(host, "删除所选").enabled,
+                "multi-select rows carry checkboxes and the fixed actions are enabled");
+            FakeView exportChosen = findView(host, "导出所选");
+            FakeView deleteChosen = findView(host, "删除所选");
+            check(isThemeColor(exportChosen.textColor, 1, 7) && isThemeColor(exportChosen.backgroundTint, 1, 6)
+                && isThemeColor(deleteChosen.textColor, 1, 9) && isThemeColor(deleteChosen.backgroundTint, 1, 8),
+                "batch export is the primary action and deletion uses the secondary container");
             int checkedBoxes = 0;
             List<FakeView> views = new ArrayList<FakeView>();
             collectViews(ui.lastBody, views);
@@ -2453,21 +2556,30 @@ public final class CrashLogTest {
                 if (view.checked) checkedBoxes++;
             }
             check(checkedBoxes == 1, "only the long-pressed log is checked");
+            ((FakeClickListener) findView(host, "导出所选").clickListener).run();
+            awaitControllerIo(controller);
+            check(containsText(host, "请选择本地保存位置") && !findView(host, "全选").enabled
+                && !findView(host, "导出所选").enabled && !findView(host, "删除所选").enabled,
+                "pending export locks the selection bar");
+            controller.onActivityResult(activity, LogPage.EXPORT_REQUEST_CODE, 0, null);
+            check(containsText(host, "已取消导出") && findView(host, "全选").enabled
+                && findView(host, "导出所选").enabled && findView(host, "删除所选").enabled,
+                "cancel restores batch actions without losing the selection");
 
             renders = ui.renderCount;
+            ui.lastScroll.scrollY = 234;
             controller.select(controllerResult(controller).entries.get(1));
-            ui.awaitRenderCount(renders + 1);
-            check("已选 2 条".equals(activity.toolbar.text) && findView(ui.lastBody, "全选") != null,
-                "selecting another row redraws the multi-select action bar");
+            check("已选 2 条".equals(activity.toolbar.text) && findView(host, "全选") != null
+                && renders == ui.renderCount && ui.lastScroll.scrollY == 234,
+                "selecting another row preserves the list and its scroll position");
             assertSelectionActionOrder(ui.lastBody, false, "two selected logs");
 
             renders = ui.renderCount;
-            ((FakeClickListener) findView(ui.lastBody, "全选").clickListener).run();
-            ui.awaitRenderCount(renders + 1);
-            check("已选 3 条".equals(activity.toolbar.text) && findView(ui.lastBody, "取消全选") != null,
+            ((FakeClickListener) findView(host, "全选").clickListener).run();
+            check("已选 3 条".equals(activity.toolbar.text) && findView(host, "取消全选") != null && renders == ui.renderCount,
                 "select-all chooses every log and offers to clear them");
             assertSelectionActionOrder(ui.lastBody, true, "all logs selected");
-            ((FakeClickListener) findView(ui.lastBody, "删除所选").clickListener).run();
+            ((FakeClickListener) findView(host, "删除所选").clickListener).run();
             FakeView dialog = ui.lastDialog;
             check(dialog != null && "删除 3 条日志".equals(dialog.text) && "删除后无法恢复。需要留底可以先导出。".equals(dialog.message)
                 && "取消".equals(dialog.negativeText) && "删除".equals(dialog.positiveText) && dialog.showCalls == 1
@@ -2478,7 +2590,7 @@ public final class CrashLogTest {
             ui.awaitBodyText(LOG_FOOTER);
             assertNoSelectionActions(ui.lastBody, "empty list");
             check(source.entries.isEmpty() && "本地日志".equals(activity.toolbar.text) && icons.get(0).visibility == 0
-                && icons.get(1).visibility == 8 && icons.get(2).visibility == 8,
+                && icons.get(1).visibility == 8 && icons.get(2).visibility == 8 && selectButton.visibility == 8,
                 "confirmed deletion empties the list and leaves only the refresh icon");
 
             LogStore.Entry last = source.add("crash-20261031-030103-003-12.txt", 3000L, body);
@@ -2487,6 +2599,7 @@ public final class CrashLogTest {
             ui.awaitRenderCount(renders + 1);
             ui.awaitBodyText("应用崩溃");
             ui.awaitBodyText(LOG_FOOTER);
+            awaitControllerIo(controller);
             FakeView onlyTitle = findTextContaining(ui.lastBody, "应用崩溃");
             FakeView onlyRow = (FakeView) ((FakeView) ((FakeView) onlyTitle.parent).parent).parent;
             renders = ui.renderCount;
@@ -2504,9 +2617,10 @@ public final class CrashLogTest {
             controller.select(controllerResult(controller).entries.get(0));
             ui.awaitBodyText("内容预览");
             ui.awaitBodyText("wakeup-noads crash log");
+            awaitControllerIo(controller);
             assertNoSelectionActions(ui.lastBody, "detail page");
             check("日志详情".equals(activity.toolbar.text) && icons.get(0).visibility == 8 && icons.get(1).visibility == 8
-                && icons.get(2).visibility == 0, "detail keeps only the delete icon");
+                && icons.get(2).visibility == 0 && selectButton.visibility == 8, "detail keeps only the delete icon");
             ((FakeClickListener) icons.get(2).clickListener).run();
             check(ui.lastDialog != dialog && "删除 1 条日志".equals(ui.lastDialog.text), "the detail delete icon confirms the open log");
             ((FakeClickListener) ui.lastDialog.positiveListener).run();
@@ -2516,7 +2630,8 @@ public final class CrashLogTest {
             assertNoSelectionActions(ui.lastBody, "empty list after detail delete");
             check(!((File) last.handle).exists() && "本地日志".equals(activity.toolbar.text), "deleting from detail returns to the empty list");
             controller.detach();
-            check(countClass(activity.toolbar, "android.widget.ImageButton") == 0, "destroying the page removes all three toolbar icons");
+            check(countClass(activity.toolbar, "android.widget.ImageButton") == 0 && selectButton.parent == null,
+                "destroying the page removes all toolbar actions");
         } finally { deleteTree(root); }
     }
 
@@ -2531,31 +2646,29 @@ public final class CrashLogTest {
     }
 
     private static void assertSelectionActionOrder(FakeView body, boolean allSelected, String state) {
-        FakeView group = directChildContainingText(body, "应用崩溃");
-        FakeView actions = directSelectionActionBar(body);
-        FakeView footer = directChildContainingText(body, "保存位置：");
+        assertLogGroupBeforeFooter(body, state);
+        FakeView scroll = (FakeView) body.parent;
+        FakeView host = (FakeView) scroll.parent;
+        FakeView actions = directSelectionActionBar(host);
+        FakeLayoutParams params = (FakeLayoutParams) scroll.layoutParams;
         String selectAllText = allSelected ? "取消全选" : "全选";
         String otherSelectAllText = allSelected ? "全选" : "取消全选";
-        check(group != null && actions != null && footer != null && group.parent == body
-            && actions.parent == body && footer.parent == body
-            && body.children.indexOf(group) < body.children.indexOf(actions)
-            && body.children.indexOf(actions) < body.children.indexOf(footer)
-            && countDirectChildrenContainingText(body, "应用崩溃") == 1
-            && countDirectChildrenContainingText(body, "保存位置：") == 1
-            && countSelectionActionBars(body) == 1,
-            state + " places one action bar between the log group and save-location footer");
+        check(host.orientation == 1 && actions != null && actions.parent == host && params.height == 0 && params.weight == 1
+            && host.children.indexOf(scroll) < host.children.indexOf(actions)
+            && countSelectionActionBars(host) == 1 && countSelectionActionBars(body) == 0,
+            state + " puts exactly one fixed bar below a weighted scrolling area");
         check(actions.children.size() == 3 && selectAllText.equals(actions.children.get(0).text),
             state + " keeps the select-all control first");
         check(actions.children.size() == 3 && "导出所选".equals(actions.children.get(1).text)
             && "删除所选".equals(actions.children.get(2).text),
             state + " keeps export and delete after select-all");
-        check(countText(body, selectAllText) == 1 && countText(body, otherSelectAllText) == 0
-            && countText(body, "导出所选") == 1 && countText(body, "删除所选") == 1,
+        check(countText(host, selectAllText) == 1 && countText(host, otherSelectAllText) == 0
+            && countText(host, "导出所选") == 1 && countText(host, "删除所选") == 1,
             state + " renders each selection action exactly once with the current select-all label");
     }
 
     private static void assertNoSelectionActions(FakeView body, String state) {
-        check(countSelectionActionBars(body) == 0 && countText(body, "全选") == 0
+        check(countSelectionActionBars((FakeView) ((FakeView) body.parent).parent) == 0 && countText(body, "全选") == 0
             && countText(body, "取消全选") == 0 && countText(body, "导出所选") == 0
             && countText(body, "删除所选") == 0,
             state + " does not render a batch action bar");
@@ -2692,15 +2805,18 @@ public final class CrashLogTest {
             ui.awaitRenderCount(1);
             FakeClickListener oldToolbarBack = (FakeClickListener) first.toolbar.navigationClickListener;
             LogPage.Controller controller = registeredController(first);
+            awaitControllerIo(controller);
             LogStore.Entry entry = controllerResult(controller).entries.get(0);
             controller.select(entry);
             ui.awaitRenderCount(3);
+            awaitControllerIo(controller);
             oldToolbarBack.run();
-            ui.awaitRenderCount(3);
+            ui.awaitRenderCount(4);
             check(!controllerState(controller).detail, "the original Toolbar callback returns from detail through Controller.back");
 
             controller.select(entry);
             ui.awaitRenderCount(6);
+            awaitControllerIo(controller);
             check(LogPage.onBackPressed(first), "the API 24–32 Activity bridge consumes system return in log mode");
             ui.awaitRenderCount(7);
             check(!controllerState(controller).detail, "the Activity back bridge returns detail to the log list");
@@ -2749,6 +2865,7 @@ public final class CrashLogTest {
             LogPage.attachActivity(activity);
             ui.awaitRenderCount(1);
             LogPage.Controller controller = registeredController(activity);
+            awaitControllerIo(controller);
             LogStore.Entry entry = controllerResult(controller).entries.get(0);
             FakeOtherActivity otherHost = new FakeOtherActivity(external, cache, 5, true);
             LogPage.onActivityResult(otherHost, LogPage.EXPORT_REQUEST_CODE, LogPage.RESULT_OK,
@@ -2760,6 +2877,7 @@ public final class CrashLogTest {
 
             controller.select(entry);
             ui.awaitRenderCount(3);
+            awaitControllerIo(controller);
             controller.exportSelected(cache);
             check(calls.startedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS),
                 "the production Controller and AndroidHost reach the injected SAF platform call");
@@ -2828,9 +2946,12 @@ public final class CrashLogTest {
             LogPage.attachActivity(waitingActivity);
             waitingUi.awaitListRendered();
             LogPage.Controller waitingController = registeredController(waitingActivity);
+            awaitControllerIo(waitingController);
             LogStore.Entry entry = controllerResult(waitingController).entries.get(0);
             waitingController.select(entry);
             waitingUi.awaitRenderCount(2);
+            awaitControllerIo(waitingController);
+            FakeView preview = findTextContaining(waitingUi.lastBody, "wakeup-noads crash log");
             waitingController.exportSelected(cache);
             check(waitingCalls.startedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS),
                 "the production Activity enters the SAF waiting phase after creating its snapshot");
@@ -2838,6 +2959,11 @@ public final class CrashLogTest {
             File waitingSnapshot = activeSnapshot(waitingSession);
             check("WAITING_RESULT".equals(activeSessionState(waitingSession)) && waitingSnapshot != null && waitingSnapshot.isFile(),
                 "the Activity-owned production session is WAITING_RESULT with a retained frozen snapshot");
+            check(containsText((FakeView) waitingUi.lastScroll.parent, "请选择本地保存位置")
+                && !findView(waitingUi.lastBody, "复制").enabled && !findView(waitingUi.lastBody, "导出").enabled
+                && !toolbarIcons(waitingActivity.toolbar).get(2).enabled
+                && preview != null && preview == findTextContaining(waitingUi.lastBody, "wakeup-noads crash log"),
+                "the picker prompt disables conflicting actions without rebuilding the preview");
 
             LogPage.onDestroy(waitingActivity);
             FakeAndroidUiCalls waitingRecreatedUi = new FakeAndroidUiCalls(9, 33);
@@ -2892,9 +3018,11 @@ public final class CrashLogTest {
             LogPage.attachActivity(writingActivity);
             writingUi.awaitListRendered();
             LogPage.Controller writingController = registeredController(writingActivity);
+            awaitControllerIo(writingController);
             LogStore.Entry writingEntry = controllerResult(writingController).entries.get(0);
             writingController.select(writingEntry);
             writingUi.awaitRenderCount(2);
+            awaitControllerIo(writingController);
             writingController.exportSelected(cache);
             check(writingCalls.startedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS),
                 "the second production Activity reaches its SAF waiting phase");
@@ -2906,6 +3034,8 @@ public final class CrashLogTest {
                 "the actual Activity result advances the production AndroidHost into a blocked target write");
             check("WRITING".equals(activeSessionState(writingSession)),
                 "the production session is observably WRITING while its target stream is active");
+            check(containsText((FakeView) writingUi.lastScroll.parent, "正在写入日志…")
+                && !containsText(writingUi.lastBody, "正在写入日志…"), "writing progress is outside the preview");
             LogPage.onDestroy(writingActivity);
             FakeAndroidUiCalls writingRecreatedUi = new FakeAndroidUiCalls(11, 33);
             LogPage.setAndroidUiCallsForTest(writingRecreatedUi);
@@ -2939,9 +3069,11 @@ public final class CrashLogTest {
             LogPage.attachActivity(finalizingActivity);
             finalizingUi.awaitListRendered();
             LogPage.Controller finalizingController = registeredController(finalizingActivity);
+            awaitControllerIo(finalizingController);
             LogStore.Entry finalizingEntry = controllerResult(finalizingController).entries.get(0);
             finalizingController.select(finalizingEntry);
             finalizingUi.awaitRenderCount(2);
+            awaitControllerIo(finalizingController);
             finalizingController.exportSelected(cache);
             check(finalizingCalls.startedLatch.await(5, java.util.concurrent.TimeUnit.SECONDS),
                 "the third production Activity reaches its SAF waiting phase");
@@ -3403,6 +3535,13 @@ public final class CrashLogTest {
     private static LogPage.AndroidHost registeredHost(Object activity) throws Exception {
         LogPage.Controller controller = registeredController(activity);
         return androidHost(controller);
+    }
+
+    // Without an Android Looper the host completes postMain on its I/O thread. A body clear is only the start of a render.
+    private static void awaitControllerIo(LogPage.Controller controller) throws Exception {
+        CountDownLatch complete = new CountDownLatch(1);
+        androidHost(controller).executeIo(complete::countDown);
+        check(complete.await(5, java.util.concurrent.TimeUnit.SECONDS), "the queued controller render finished");
     }
 
     private static LogPage.AndroidHost androidHost(LogPage.Controller controller) throws Exception {
@@ -3907,7 +4046,9 @@ public final class CrashLogTest {
             this.externalFiles = externalFiles; this.cache = cache; this.themeId = themeId;
             intent = new FakeExplicitIntent(null, FakeSettingsActivity.class);
             if (logMode) intent.extras.put("wakeup_noads_log_page", Boolean.TRUE);
-            appBar.addView(toolbar, new FakeLayoutParams("android.view.ViewGroup$LayoutParams", -1, -2, 0));
+            FakeLayoutParams toolbarLayout = new FakeLayoutParams("com.google.android.material.appbar.AppBarLayout$LayoutParams", -1, -2, 0);
+            toolbarLayout.scrollFlags = 3;
+            appBar.addView(toolbar, toolbarLayout);
             coordinator.addView(appBar, new FakeLayoutParams("androidx.coordinatorlayout.widget.CoordinatorLayout$LayoutParams", -1, -2, 0));
             FakeLayoutParams original = new FakeLayoutParams("androidx.coordinatorlayout.widget.CoordinatorLayout$LayoutParams", -1, -1, 0);
             original.behavior = new Object();
@@ -4006,6 +4147,7 @@ public final class CrashLogTest {
         final int width, height;
         final float weight;
         Object behavior;
+        int scrollFlags, scrollFlagWrites;
         int[] margins = new int[4];
         FakeLayoutParams(String className, int width, int height, float weight) {
             this.className = className; this.width = width; this.height = height; this.weight = weight;
@@ -4032,11 +4174,14 @@ public final class CrashLogTest {
         float textSize, radius, cardElevation = -1, cornerRadius;
         int[] padding = new int[] { 1, 3, 2, 5 };
         boolean fillViewport, clipToPadding, selectable, allCaps, checked, clickable = true, focusable = true;
+        boolean enabled = true;
+        int scrollY;
         int addViewCalls, removeViewCalls, removeAllViewsCalls, showCalls;
         FakeView(String className) { this.className = className; }
         public Object getParent() { return parent; }
         public Object getLayoutParams() { return layoutParams; }
-        public void setLayoutParams(Object value) { layoutParams = value; }
+        int layoutWrites;
+        public void setLayoutParams(Object value) { layoutParams = value; layoutWrites++; }
         public int getChildCount() { return children.size(); }
         public Object getChildAt(int index) { return index < 0 || index >= children.size() ? null : children.get(index); }
         public void addView(Object child, Object params) {
@@ -4225,6 +4370,7 @@ public final class CrashLogTest {
             if (receiver instanceof FakeColorStateList && "getDefaultColor".equals(method)) return ((FakeColorStateList) receiver).getDefaultColor();
             if (receiver instanceof FakeLayoutParams) {
                 FakeLayoutParams params = (FakeLayoutParams) receiver;
+                if ("OooO0oO".equals(method)) { params.scrollFlags = intAt(args, 0); params.scrollFlagWrites++; return null; }
                 if ("getBehavior".equals(method)) return params.getBehavior();
                 if ("setBehavior".equals(method)) { params.setBehavior(args[0]); return null; }
                 if ("setMargins".equals(method)) { params.setMargins(intAt(args, 0), intAt(args, 1), intAt(args, 2), intAt(args, 3)); return null; }
@@ -4233,6 +4379,11 @@ public final class CrashLogTest {
             throw new AssertionError("unexpected platform receiver for " + method + ": " + receiver);
         }
         private Object invokeView(FakeView view, String method, Object[] args) {
+            if ("getScrollY".equals(method)) return view.scrollY;
+            if ("scrollTo".equals(method)) { view.scrollY = intAt(args, 1); return null; }
+            if ("post".equals(method)) { ((Runnable) args[0]).run(); return true; }
+            if ("setEnabled".equals(method)) { view.enabled = (Boolean) args[0]; return null; }
+            if ("setAlpha".equals(method)) return null;
             if ("getParent".equals(method)) return view.getParent();
             if ("getLayoutParams".equals(method)) return view.getLayoutParams();
             if ("getChildCount".equals(method)) return view.getChildCount();
@@ -4251,7 +4402,7 @@ public final class CrashLogTest {
             }
             if ("removeView".equals(method)) {
                 FakeView child = (FakeView) args[0];
-                boolean wasPageRoot = child == lastScroll;
+                boolean wasPageRoot = lastScroll != null && child == lastScroll.parent;
                 view.removeView(child);
                 if (wasPageRoot) detachCount++;
                 return null;

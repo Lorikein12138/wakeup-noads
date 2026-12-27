@@ -507,6 +507,17 @@ test('LogPage getters and both export icons resolve against the official Setting
   assert.match(afterRecyclerGetter ?? '', /^\s*(?:\.line \d+\s+)*move-result-object v0\s+[\s\S]*?invoke-virtual \{v1, v0, v3\}, Landroid\/view\/ViewGroup;->addView/,
     'the RecyclerView getter supplies the list mounted in the native Coordinator');
 
+  const appBarFactory = await readSmaliMethod(baseline, settingsBasePath, parent,
+    'public o00Ooo()Lcom/google/android/material/appbar/AppBarLayout;');
+  const flagsSetter = await readSmaliMethod(baseline,
+    'smali_classes4/com/google/android/material/appbar/AppBarLayout$LayoutParams.smali',
+    'Lcom/google/android/material/appbar/AppBarLayout$LayoutParams;', 'public OooO0oO(I)V');
+  assert.match(appBarFactory, /const\/4 v4, 0x3[\s\S]*?AppBarLayout\$LayoutParams;->OooO0oO\(I\)V/,
+    'the official toolbar is scrollable by default');
+  assert.match(flagsSetter, /iput p1, p0, .*->OooO00o:I/, 'the official setter writes the scroll flags');
+  assert.match(pageOpen, /appBarParams, "OooO0oO".*\{ 0 \}[\s\S]*?toolbar, "setLayoutParams"/,
+    'the log host clears scroll flags before reapplying the toolbar layout');
+
   const toolbarDrawable = /iconButton\(activity, "([a-z0-9_]+)", "全部导出"/.exec(pageOpen)?.[1];
   const rowDrawable = /iconButton\(context, "([a-z0-9_]+)", "导出"/.exec(entryRow)?.[1];
   for (const drawable of [toolbarDrawable, rowDrawable]) {
@@ -542,7 +553,12 @@ test('LogPage replaces only the settings list body with themed native content an
     'the native Toolbar has the two fixed list and detail titles');
   assert.match(pageOpen, /iconButton\(activity, "gt", "刷新"[\s\S]*?Toolbar\$LayoutParams[\s\S]*?add\(ui, toolbar, refreshButton, toolbarParams\)/,
     'refresh is an icon on the reused Toolbar instead of a body button');
-  assert.match(renderPage, /"setVisibility"[\s\S]*?detail \|\| selecting \? 8 : 0/, 'the refresh icon is hidden on the detail page and in multi-select');
+  assert.match(renderPage, /visible\(ui, page\.refreshButton, !detail && !selecting\)/, 'refresh is limited to the log list');
+  assert.match(pageOpen, /text\(activity, "选择"[\s\S]*?add\(ui, toolbar, selectButton,/, 'the list exposes an explicit selection action');
+  assert.match(pageOpen, /add\(ui, root, scroll, linearParams\(ui, -1, 0, 1\)\)/,
+    'the scroll view leaves space for fixed actions');
+  assert.match(source, /正在读取日志列表…/, 'the first scan has its own loading message');
+  assert.match(source, /"MM-dd HH:mm:ss"/, 'list timestamps include seconds');
   assert.match(pageOpen, /iconButton\(activity, "[a-z0-9_]+", "全部导出"[\s\S]*?iconButton\(activity, "gm", "删除"/,
     'export-all and delete are icons on the reused Toolbar');
   assert.doesNotMatch(renderPage, /add\(ui, page\.body, refreshButton/, 'the body has no refresh button');
