@@ -232,6 +232,8 @@ public final class LogPage {
         final LogStore.Result result;
         final LogStore.Entry selected;
         final String preview;
+        final String previewNotice;
+        final boolean scanning;
         final boolean detail;
         final boolean exportPending;
         final String message;
@@ -239,14 +241,16 @@ public final class LogPage {
         final List<LogStore.Entry> chosen;
 
         PageState(LogStore.Result result, LogStore.Entry selected, String preview, boolean detail, boolean exportPending, String message) {
-            this(result, selected, preview, detail, exportPending, message, false, Collections.<LogStore.Entry>emptyList());
+            this(result, selected, preview, detail, exportPending, message, "", false, false, Collections.<LogStore.Entry>emptyList());
         }
 
         PageState(LogStore.Result result, LogStore.Entry selected, String preview, boolean detail, boolean exportPending, String message,
-                  boolean selecting, List<LogStore.Entry> chosen) {
+                  String previewNotice, boolean scanning, boolean selecting, List<LogStore.Entry> chosen) {
             this.result = result;
             this.selected = selected;
             this.preview = preview;
+            this.previewNotice = previewNotice;
+            this.scanning = scanning;
             this.detail = detail;
             this.exportPending = exportPending;
             this.message = message;
@@ -255,6 +259,7 @@ public final class LogPage {
         }
 
         boolean isChosen(LogStore.Entry entry) { return chosen.contains(entry); }
+        boolean actionsEnabled() { return !scanning && !exportPending; }
     }
 
     static final class Controller {
@@ -264,9 +269,11 @@ public final class LogPage {
         private LogStore.Result result = new LogStore.Result(Collections.<LogStore.Entry>emptyList(), Collections.<String>emptyList(), 0, 0);
         private LogStore.Entry selected;
         private String preview = "";
+        private String previewNotice = "";
         private String message = "";
         private boolean detail;
         private boolean presented;
+        private boolean scanning;
         private volatile boolean closed;
         private long generation;
         private Pending session;
@@ -303,21 +310,25 @@ public final class LogPage {
         }
 
         void refresh() {
-            if (closed) return;
+            if (closed || scanning || deleting) return;
             final long ticket = ++generation;
+            scanning = true;
+            renderIfOpen();
             host.executeIo(new Runnable() {
                 @Override public void run() {
                     final LogStore.Result loaded = store.list();
                     host.postMain(new Runnable() {
                         @Override public void run() {
                             if (closed || ticket != generation) return;
+                            scanning = false;
                             result = loaded;
                             selected = null;
                             preview = "";
+                            previewNotice = "";
                             detail = false;
                             selecting = false;
                             chosen.clear();
-                            message = loaded.stateText();
+                            message = "";
                             render();
                         }
                     });
@@ -326,12 +337,13 @@ public final class LogPage {
         }
 
         void select(final LogStore.Entry entry) {
-            if (closed || entry == null || !result.entries.contains(entry)) return;
+            if (closed || scanning || deleting || entry == null || !result.entries.contains(entry)) return;
             if (selecting) { toggle(entry); return; }
             selected = entry;
             detail = true;
             preview = "";
-            message = "正在读取日志…";
+            previewNotice = "正在读取日志…";
+            message = "";
             final long ticket = ++generation;
             render();
             host.executeIo(new Runnable() {
@@ -343,7 +355,7 @@ public final class LogPage {
                             @Override public void run() {
                                 if (closed || ticket != generation || selected != entry) return;
                                 preview = "";
-                                message = "日志已消失或不可读取，请刷新重试";
+                                previewNotice = "日志已消失或不可读取，请刷新重试";
                                 render();
                             }
                         });
@@ -353,7 +365,7 @@ public final class LogPage {
                         @Override public void run() {
                             if (closed || ticket != generation || selected != entry) return;
                             preview = loaded.text;
-                            message = loaded.truncated ? PREVIEW_TRUNCATED : "";
+                            previewNotice = loaded.truncated ? PREVIEW_TRUNCATED : preview.isEmpty() ? "日志文件为空" : "";
                             render();
                         }
                     });
@@ -363,12 +375,19 @@ public final class LogPage {
 
         void back() {
             if (closed) return;
+            Pending pending = session;
+            if ((detail || selecting) && pending != null && !pending.isCancelled() && !pending.snapshotCleanupFailed) {
+                host.toast("导出进行中，请稍候");
+                return;
+            }
             if (detail) {
                 detail = false;
                 selected = null;
                 preview = "";
-                message = result.stateText();
-                generation++;
+                previewNotice = "";
+                message = "";
+                // A refresh has already invalidated this preview. Keep its list result valid on back.
+                if (!scanning) generation++;
                 render();
             } else if (selecting) {
                 exitSelection();
@@ -382,7 +401,7 @@ public final class LogPage {
         void copySelected() { copy(selected); }
 
         void copy(final LogStore.Entry frozen) {
-            if (closed || frozen == null || !result.entries.contains(frozen)) return;
+            if (closed || scanning || frozen == null || !result.entries.contains(frozen)) return;
             if (isBusy()) { host.toast("已有导出正在处理"); return; }
             if (deleting) { host.toast("正在删除日志"); return; }
             final long ticket = generation;
@@ -410,7 +429,7 @@ public final class LogPage {
         void exportSelected(File cacheDirectory) { export(selected, cacheDirectory); }
 
         void export(final LogStore.Entry frozen, final File cacheDirectory) {
-            if (closed || frozen == null || !result.entries.contains(frozen)) return;
+            if (closed || scanning || frozen == null || !result.entries.contains(frozen)) return;
             startExport(frozen, "wakeup-noads-" + frozen.fileName, cacheDirectory, new SnapshotJob() {
                 @Override public File run() throws Exception { return store.snapshot(frozen, cacheDirectory); }
             });
@@ -422,7 +441,7 @@ public final class LogPage {
         void exportChosen(File cacheDirectory) { exportEntries(chosenInOrder(), cacheDirectory); }
 
         private void exportEntries(List<LogStore.Entry> entries, final File cacheDirectory) {
-            if (closed) return;
+            if (closed || scanning) return;
             final List<LogStore.Entry> frozen = new ArrayList<LogStore.Entry>(entries);
             if (frozen.isEmpty()) { host.toast(selecting ? "请先选择日志" : "没有可导出的日志"); return; }
             if (frozen.size() == 1) { export(frozen.get(0), cacheDirectory); return; }
@@ -434,23 +453,26 @@ public final class LogPage {
         }
 
         void startSelection(LogStore.Entry entry) {
-            if (closed || detail || result.entries.isEmpty()) return;
+            if (closed || scanning || detail || deleting || isBusy() || result.entries.isEmpty()) return;
             if (entry != null && !result.entries.contains(entry)) return;
             selecting = true;
+            message = "";
             chosen.clear();
             if (entry != null) chosen.add(entry);
             render();
         }
 
         void toggle(LogStore.Entry entry) {
-            if (closed || !selecting || entry == null || !result.entries.contains(entry)) return;
+            if (closed || scanning || !selecting || deleting || isBusy() || entry == null || !result.entries.contains(entry)) return;
+            message = "";
             if (!chosen.remove(entry)) chosen.add(entry);
             render();
         }
 
         /** Selects every entry, or clears the selection when everything is already selected. */
         void selectAll() {
-            if (closed || !selecting) return;
+            if (closed || scanning || !selecting || deleting || isBusy()) return;
+            message = "";
             boolean all = chosen.size() == result.entries.size();
             chosen.clear();
             if (!all) chosen.addAll(result.entries);
@@ -460,6 +482,7 @@ public final class LogPage {
         void exitSelection() {
             if (closed || !selecting) return;
             selecting = false;
+            message = "";
             chosen.clear();
             render();
         }
@@ -469,12 +492,6 @@ public final class LogPage {
             else startSelection(entry);
         }
 
-        /** Toolbar delete: removes the open entry on the detail page, otherwise starts multi-select. */
-        void deleteAction() {
-            if (detail) deleteSelected();
-            else startSelection(null);
-        }
-
         void deleteSelected() {
             if (selected != null) requestDelete(Collections.singletonList(selected));
         }
@@ -482,14 +499,19 @@ public final class LogPage {
         void deleteChosen() { requestDelete(chosenInOrder()); }
 
         void requestDelete(List<LogStore.Entry> entries) {
-            if (closed) return;
+            if (closed || scanning) return;
             final List<LogStore.Entry> frozen = new ArrayList<LogStore.Entry>();
             for (LogStore.Entry entry : result.entries) if (entries.contains(entry)) frozen.add(entry);
             if (frozen.isEmpty()) { host.toast("请先选择日志"); return; }
             if (isBusy()) { host.toast("已有导出正在处理"); return; }
             if (deleting) return;
+            final long ticket = generation;
             host.confirm("删除 " + frozen.size() + " 条日志", "删除后无法恢复。需要留底可以先导出。", "删除", new Runnable() {
-                @Override public void run() { delete(frozen); }
+                @Override public void run() {
+                    if (closed) return;
+                    if (ticket != generation) { host.toast("日志列表已刷新，请重新选择"); return; }
+                    delete(frozen);
+                }
             });
         }
 
@@ -499,7 +521,7 @@ public final class LogPage {
             for (LogStore.Entry entry : requested) if (result.entries.contains(entry)) frozen.add(entry);
             if (frozen.isEmpty()) { host.toast("日志列表已刷新，请重新选择"); return; }
             deleting = true;
-            message = "正在删除日志…";
+            message = "";
             render();
             host.executeIo(new Runnable() {
                 @Override public void run() {
@@ -508,8 +530,12 @@ public final class LogPage {
                         @Override public void run() {
                             deleting = false;
                             if (closed) return;
+                            if (outcome.deleted == 0 && outcome.failed > 0) {
+                                host.toast("删除失败，日志未改动");
+                                renderIfOpen();
+                                return;
+                            }
                             if (outcome.failed == 0) host.toast("已删除 " + outcome.deleted + " 条日志");
-                            else if (outcome.deleted == 0) host.toast("删除失败，日志未改动");
                             else host.toast("已删除 " + outcome.deleted + " 条，" + outcome.failed + " 条删除失败");
                             refresh();
                         }
@@ -532,9 +558,7 @@ public final class LogPage {
             session = current;
             current.addController(this);
             synchronized (LOCK) { ACTIVE_EXPORTS.put(owner.get(), current); }
-            selecting = false;
-            chosen.clear();
-            message = "正在准备完整日志…";
+            message = "";
             render();
             host.executeIo(new Runnable() {
                 @Override public void run() {
@@ -553,9 +577,8 @@ public final class LogPage {
                             }
                             current.setState(SessionState.WAITING_RESULT);
                             try {
-                                host.launchDocument(title, EXPORT_REQUEST_CODE);
-                                if (isCurrentSessionResult(current)) message = "请选择本地保存位置";
                                 renderIfOpen();
+                                host.launchDocument(title, EXPORT_REQUEST_CODE);
                             } catch (Throwable failure) {
                                 finishSession(current, "系统文件选择器不可用", "系统文件选择器不可用", true);
                             }
@@ -583,6 +606,7 @@ public final class LogPage {
             }
             current.uri = uri;
             current.setState(SessionState.WRITING);
+            renderIfOpen();
             host.executeIo(new Runnable() {
                 @Override public void run() {
                     Throwable failure = null;
@@ -623,7 +647,10 @@ public final class LogPage {
                     }
                     current.targetCleanupFailed = cleanupFailed;
                     if (current.isCancelled()) finishSession(current, null, null, false);
-                    else if (failure == null) finishSession(current, "导出成功", "导出成功", true);
+                    else if (failure == null) {
+                        current.saved = true;
+                        finishSession(current, "导出成功", "导出成功", true);
+                    }
                     else {
                         String safe = cleanupFailed ? "导出失败，可能留下不完整文件，请检查所选位置" : "导出失败，源日志未修改";
                         finishSession(current, safe, safe, true);
@@ -663,7 +690,20 @@ public final class LogPage {
             return !closed && session == value && value.token > 0 && generation == value.generation;
         }
         private void render() {
-            host.render(new PageState(result, selected, preview, detail, isBusy() || deleting, message, selecting, chosen));
+            Pending pending = session;
+            boolean busy = pending != null && !pending.finalized;
+            String status = message;
+            if (scanning) status = "正在读取日志列表…";
+            else if (deleting) status = "正在删除日志…";
+            else if (busy && !pending.snapshotCleanupFailed) {
+                switch (pending.state) {
+                    case PREPARING: status = "正在准备完整日志…"; break;
+                    case WAITING_RESULT: status = "请选择本地保存位置"; break;
+                    case WRITING: status = "正在写入日志…"; break;
+                    default: status = "正在结束导出…"; break;
+                }
+            }
+            host.render(new PageState(result, selected, preview, detail, busy || deleting, status, previewNotice, scanning, selecting, chosen));
         }
 
         private void finishSession(final Pending value, final String resultMessage, final String toastMessage, boolean showResult) {
@@ -708,6 +748,10 @@ public final class LogPage {
                     if (closed) return;
                     boolean current = generation == value.generation && session == null;
                     if (presentResult && current && resultMessage != null) {
+                        if (value.saved) {
+                            selecting = false;
+                            chosen.clear();
+                        }
                         message = resultMessage;
                         if (toastMessage != null) host.toast(toastMessage);
                     }
@@ -722,6 +766,7 @@ public final class LogPage {
     private enum SessionState { PREPARING, WAITING_RESULT, WRITING, CANCELLED, FINALIZING, IDLE }
 
     private static final class Pending {
+        boolean saved;
         final Object lock = new Object();
         final long token;
         final LogStore.Entry entry;
@@ -1044,21 +1089,25 @@ public final class LogPage {
     static final class NativePage {
         final Object activity;
         final Object coordinator;
-        final Object appBar;
         final Object toolbar;
-        final Object recycler;
         final Object root;
+        final Object scroll;
+        final Object status;
         final Object body;
-        final Object layoutParams;
-        final Object behavior;
         final Object refreshButton;
         final Object exportAllButton;
+        final Object selectButton;
         final Object deleteButton;
-        NativePage(Object activity, Object coordinator, Object appBar, Object toolbar, Object recycler,
-                   Object root, Object body, Object layoutParams, Object behavior, Object refreshButton,
-                   Object exportAllButton, Object deleteButton) {
-            this.activity = activity; this.coordinator = coordinator; this.appBar = appBar; this.toolbar = toolbar;
-            this.recycler = recycler; this.root = root; this.body = body; this.layoutParams = layoutParams; this.behavior = behavior;
+        final List<Object> controls = new ArrayList<Object>();
+        final List<Object> checkboxes = new ArrayList<Object>();
+        Object selectionActions, selectAll, exportChosen, deleteChosen;
+        PageState rendered;
+        int listScrollY;
+
+        NativePage(Object activity, Object coordinator, Object toolbar, Object root, Object scroll, Object status,
+                   Object body, Object refreshButton, Object exportAllButton, Object selectButton, Object deleteButton) {
+            this.activity = activity; this.coordinator = coordinator; this.toolbar = toolbar;
+            this.root = root; this.scroll = scroll; this.status = status; this.body = body; this.selectButton = selectButton;
             this.refreshButton = refreshButton; this.exportAllButton = exportAllButton; this.deleteButton = deleteButton;
         }
     }
@@ -1094,7 +1143,6 @@ public final class LogPage {
         private ThemeColors colors;
         private Object backRegistration;
         private int[] rootBasePadding;
-        private int[] bodyBasePadding;
         private boolean detached;
         private boolean failed;
         private boolean finished;
@@ -1132,11 +1180,12 @@ public final class LogPage {
                 }, new Runnable() {
                     @Override public void run() { if (controller != null) controller.exportAll(cacheDirectory); }
                 }, new Runnable() {
-                    @Override public void run() { if (controller != null) controller.deleteAction(); }
+                    @Override public void run() { if (controller != null) controller.startSelection(null); }
+                }, new Runnable() {
+                    @Override public void run() { if (controller != null) controller.deleteSelected(); }
                 }, ui);
                 if (page == null || page.root == null || page.body == null) throw new IOException("日志页不可用");
                 rootBasePadding = ui.padding(page.root);
-                bodyBasePadding = ui.padding(page.body);
                 if (ui.sdkInt() >= 33) backRegistration = ui.registerBack(context, new Runnable() {
                     @Override public void run() { if (controller != null) controller.back(); }
                 });
@@ -1169,7 +1218,6 @@ public final class LogPage {
                 try { NativePageUi.detachPage(previous, ui); } catch (Throwable ignored) { }
             }
             rootBasePadding = null;
-            bodyBasePadding = null;
             colors = null;
         }
         private void failPage() {
@@ -1213,16 +1261,11 @@ public final class LogPage {
         void applyPageInsets(Object callbackView, Object insets) {
             if (page == null || detached || failed || insets == null) return;
             try {
-                if (!ui.isAttached(page.root) || rootBasePadding == null || bodyBasePadding == null) return;
+                if (!ui.isAttached(page.root) || rootBasePadding == null) return;
                 PageInsets value = ui.readInsets(insets);
                 if (value == null) return;
-                pagePadding(page.root, value.left, rootBasePadding[1], value.right, value.imeBottom);
-                int contentBottom = bodyBasePadding[3] + (value.imeBottom == 0 ? value.systemBottom : 0);
-                pagePadding(page.body, bodyBasePadding[0], bodyBasePadding[1], bodyBasePadding[2], contentBottom);
+                ui.setPadding(page.root, value.left, rootBasePadding[1], value.right, Math.max(value.imeBottom, value.systemBottom));
             } catch (Throwable ignored) { }
-        }
-        private void pagePadding(Object view, int left, int top, int right, int bottom) throws Exception {
-            ui.setPadding(view, left, top, right, bottom);
         }
         @Override public void copy(String text) throws Exception {
             Object context = activity.get();
@@ -1316,7 +1359,7 @@ public final class LogPage {
         private static final int GRAVITY_END_VERTICAL = 0x800015;
 
         static NativePage openPage(Object activity, ThemeColors colors, Runnable toolbarBack, Runnable refresh,
-                                   Runnable exportAll, Runnable delete, AndroidUiCalls ui) throws Exception {
+                                   Runnable exportAll, Runnable select, Runnable delete, AndroidUiCalls ui) throws Exception {
             Object coordinator = invoke(ui, activity, "o0ooOO0");
             Object recycler = invoke(ui, activity, "o00oO0o");
             if (coordinator == null || recycler == null || !ui.isInstance(recycler, RECYCLER)
@@ -1342,6 +1385,23 @@ public final class LogPage {
             Object behavior = invoke(ui, params, "getBehavior");
             if (behavior != null) invoke(ui, params, "setBehavior", new String[] { coordinatorBehavior }, new Object[] { behavior });
 
+            // ScrollingViewBehavior adds the collapsible height to its child's viewport.
+            // Pin this Activity's toolbar so the batch actions fit even when the list is short.
+            Object appBarParams = invoke(ui, toolbar, "getLayoutParams");
+            if (!ui.isInstance(appBarParams, APP_BAR + "$LayoutParams")) throw new IOException("原生工具栏布局不可用");
+            try {
+                invoke(ui, appBarParams, "OooO0oO", new String[] { "int" }, new Object[] { 0 });
+            } catch (NoSuchMethodException missing) {
+                invoke(ui, appBarParams, "setScrollFlags", new String[] { "int" }, new Object[] { 0 });
+            }
+            invoke(ui, toolbar, "setLayoutParams", new String[] { VIEW_PARAMS }, new Object[] { appBarParams });
+
+            Object root = linear(activity, 1, ui);
+            invoke(ui, root, "setBackgroundColor", new String[] { "int" }, new Object[] { colors.backgroundColor });
+            Object status = text(activity, "", 14, colors.secondary, ui);
+            visible(ui, status, false);
+            padding(ui, status, dp(activity, 24, ui), dp(activity, 8, ui), dp(activity, 24, ui), dp(activity, 8, ui));
+            add(ui, root, status, newLayoutParams(ui, -1, -2));
             Object scroll = construct(ui, "androidx.core.widget.NestedScrollView", CONTEXT, activity);
             invoke(ui, scroll, "setFillViewport", new String[] { "boolean" }, new Object[] { Boolean.TRUE });
             invoke(ui, scroll, "setClipToPadding", new String[] { "boolean" }, new Object[] { Boolean.TRUE });
@@ -1352,11 +1412,11 @@ public final class LogPage {
                 new Object[] { dp(activity, 16, ui), dp(activity, 8, ui), dp(activity, 16, ui), dp(activity, 12, ui) });
             invoke(ui, body, "setClipToPadding", new String[] { "boolean" }, new Object[] { Boolean.TRUE });
             add(ui, scroll, body, newLayoutParams(ui, -1, -2));
+            add(ui, root, scroll, linearParams(ui, -1, 0, 1));
 
             Object recyclerParent = invoke(ui, recycler, "getParent");
             invoke(ui, recyclerParent, "removeView", new String[] { VIEW }, new Object[] { recycler });
-            invoke(ui, scroll, "setLayoutParams", new String[] { VIEW_PARAMS }, new Object[] { params });
-            invoke(ui, coordinator, "addView", new String[] { VIEW, VIEW_PARAMS }, new Object[] { scroll, params });
+            invoke(ui, coordinator, "addView", new String[] { VIEW, VIEW_PARAMS }, new Object[] { root, params });
             invoke(ui, toolbar, "setTitle", new String[] { "java.lang.CharSequence" }, new Object[] { "本地日志" });
             setNavigationClick(ui, toolbar, toolbarBack);
             Object refreshButton = iconButton(activity, "gt", "刷新", colors.onSurface,
@@ -1366,36 +1426,103 @@ public final class LogPage {
             Object toolbarParams = ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL });
             add(ui, toolbar, refreshButton, toolbarParams);
-            // End-gravity Toolbar children stack leftwards in add order: [删除][全部导出][刷新].
+            // End-gravity Toolbar children stack leftwards in add order.
             Object exportAllButton = iconButton(activity, "g2", "全部导出", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportAllButton, exportAll);
             add(ui, toolbar, exportAllButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL }));
+            Object selectButton = text(activity, "选择", 15, colors.primary, ui);
+            invoke(ui, selectButton, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER });
+            padding(ui, selectButton, dp(activity, 10, ui), 0, dp(activity, 10, ui), 0);
+            setRipple(activity, selectButton, "selectableItemBackground", ui);
+            setClick(ui, selectButton, select);
+            add(ui, toolbar, selectButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
+                new String[] { "int", "int", "int" }, new Object[] { -2, iconSize, GRAVITY_END_VERTICAL }));
             Object deleteButton = iconButton(activity, "gm", "删除", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, deleteButton, delete);
             add(ui, toolbar, deleteButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL }));
-            return new NativePage(activity, coordinator, appBar, toolbar, recycler, scroll, body, params, behavior, refreshButton,
-                exportAllButton, deleteButton);
+            for (Object action : new Object[] { refreshButton, exportAllButton, selectButton, deleteButton }) visible(ui, action, false);
+            return new NativePage(activity, coordinator, toolbar, root, scroll, status, body, refreshButton,
+                exportAllButton, selectButton, deleteButton);
         }
 
         static void renderPage(NativePage page, PageState state, ThemeColors colors, Controller controller,
                                File cacheDirectory, AndroidUiCalls ui) throws Exception {
-            invoke(ui, page.body, "removeAllViews");
+            setText(ui, page.status, state.message);
+            visible(ui, page.status, !state.message.isEmpty());
+            if (state.scanning && page.rendered == null) return;
             boolean detail = state.detail && state.selected != null;
             boolean selecting = !detail && state.selecting;
             boolean hasEntries = !state.result.entries.isEmpty();
             invoke(ui, page.toolbar, "setTitle", new String[] { "java.lang.CharSequence" },
                 new Object[] { selecting ? "已选 " + state.chosen.size() + " 条" : detail ? "日志详情" : "本地日志" });
-            invoke(ui, page.refreshButton, "setVisibility", new String[] { "int" }, new Object[] { detail || selecting ? 8 : 0 });
-            invoke(ui, page.exportAllButton, "setVisibility", new String[] { "int" },
-                new Object[] { !detail && !selecting && hasEntries ? 0 : 8 });
-            invoke(ui, page.deleteButton, "setVisibility", new String[] { "int" },
-                new Object[] { detail || (!selecting && hasEntries) ? 0 : 8 });
-            if (detail) renderDetail(page, state, colors, controller, cacheDirectory, ui);
-            else renderList(page, state, colors, controller, cacheDirectory, ui);
+            visible(ui, page.refreshButton, !detail && !selecting);
+            visible(ui, page.exportAllButton, !detail && !selecting && hasEntries);
+            visible(ui, page.selectButton, !detail && !selecting && hasEntries);
+            visible(ui, page.deleteButton, detail);
+
+            PageState previous = page.rendered;
+            boolean rebuild = previous == null || previous.result != state.result || previous.selected != state.selected
+                || previous.selecting != selecting || !previous.preview.equals(state.preview)
+                || !previous.previewNotice.equals(state.previewNotice);
+            if (rebuild) {
+                if (detail && previous != null && !previous.detail)
+                    page.listScrollY = ((Number) invoke(ui, page.scroll, "getScrollY")).intValue();
+                page.controls.clear();
+                page.checkboxes.clear();
+                if (page.selectionActions != null) {
+                    invoke(ui, page.root, "removeView", new String[] { VIEW }, new Object[] { page.selectionActions });
+                    page.selectionActions = page.selectAll = page.exportChosen = page.deleteChosen = null;
+                }
+                invoke(ui, page.body, "removeAllViews");
+                if (detail) renderDetail(page, state, colors, controller, cacheDirectory, ui);
+                else renderList(page, state, colors, controller, cacheDirectory, ui);
+            }
+            page.rendered = state;
+            if (rebuild || previous.actionsEnabled() != state.actionsEnabled()) {
+                for (Object action : new Object[] { page.refreshButton, page.exportAllButton, page.selectButton, page.deleteButton })
+                    enabled(ui, action, state.actionsEnabled());
+                for (Object control : page.controls) enabled(ui, control, state.actionsEnabled());
+            }
+            if (selecting) {
+                for (int index = 0; index < page.checkboxes.size(); index++) {
+                    LogStore.Entry entry = state.result.entries.get(index);
+                    boolean checked = state.isChosen(entry);
+                    if (rebuild || previous.isChosen(entry) != checked)
+                        invoke(ui, page.checkboxes.get(index), "setChecked", new String[] { "boolean" }, new Object[] { checked });
+                }
+                setText(ui, page.selectAll, state.chosen.size() == state.result.entries.size() ? "取消全选" : "全选");
+                enabled(ui, page.selectAll, state.actionsEnabled());
+                boolean canAct = state.actionsEnabled() && !state.chosen.isEmpty();
+                enabled(ui, page.exportChosen, canAct);
+                enabled(ui, page.deleteChosen, canAct);
+            }
+            if (detail && (previous == null || previous.selected != state.selected)) scrollTo(ui, page.scroll, 0);
+            if (!detail && previous != null && previous.detail) {
+                // Wait until the list has measured its own height before restoring a deep position.
+                invoke(ui, page.scroll, "post", new String[] { "java.lang.Runnable" }, new Object[] { (Runnable) () -> {
+                    try {
+                        if (page.rendered.result == state.result && !page.rendered.detail && ui.isAttached(page.root))
+                            scrollTo(ui, page.scroll, page.listScrollY);
+                    } catch (Exception ignored) { }
+                } });
+            }
+        }
+
+        private static void scrollTo(AndroidUiCalls ui, Object scroll, int y) throws Exception {
+            invoke(ui, scroll, "scrollTo", new String[] { "int", "int" }, new Object[] { 0, y });
+        }
+
+        private static void visible(AndroidUiCalls ui, Object view, boolean visible) throws Exception {
+            invoke(ui, view, "setVisibility", new String[] { "int" }, new Object[] { visible ? 0 : 8 });
+        }
+
+        private static void enabled(AndroidUiCalls ui, Object view, boolean enabled) throws Exception {
+            invoke(ui, view, "setEnabled", new String[] { "boolean" }, new Object[] { enabled });
+            invoke(ui, view, "setAlpha", new String[] { "float" }, new Object[] { enabled ? 1f : 0.45f });
         }
 
         private static void renderList(NativePage page, PageState state, ThemeColors colors, final Controller controller,
@@ -1403,7 +1530,6 @@ public final class LogPage {
             Object context = page.activity;
             LogStore.Result result = state.result;
             if (result.hasErrors()) addWarning(page, result.stateText(), colors, ui);
-            if (state.exportPending && !state.message.isEmpty()) addLabel(page, state.message, 14, colors.secondary, ui);
             boolean selecting = state.selecting && !result.entries.isEmpty();
             if (!result.entries.isEmpty()) {
                 Object group = card(context, colors, ui);
@@ -1413,15 +1539,16 @@ public final class LogPage {
                 for (final LogStore.Entry entry : result.entries) {
                     if (!first) addDivider(context, rows, colors.dividerColor, 16, ui);
                     first = false;
-                    Object row = selecting ? selectableRow(context, entry, state.isChosen(entry), colors, controller, ui)
-                        : entryRow(context, entry, colors, controller, cacheDirectory, ui);
+                    Object row = selecting ? selectableRow(page, entry, colors, controller, ui)
+                        : entryRow(page, entry, colors, controller, cacheDirectory, ui);
+                    page.controls.add(row);
                     add(ui, rows, row, newLayoutParams(ui, -1, -2));
                 }
                 add(ui, page.body, group, cardParams(context, ui));
             } else if (result.readableSources > 0 || !result.hasErrors()) {
                 addEmptyState(page, colors, ui);
             }
-            if (selecting) addSelectionActions(page, state, colors, controller, cacheDirectory, ui);
+            if (selecting) addSelectionActions(page, colors, controller, cacheDirectory, ui);
             String packageName = String.valueOf(invoke(ui, context, "getPackageName"));
             Object footer = text(context, "保存位置：Android/data/" + packageName + "/files/" + CrashLog.LOG_DIRECTORY + "/",
                 12, colors.secondary, ui);
@@ -1429,8 +1556,9 @@ public final class LogPage {
             add(ui, page.body, footer, newLayoutParams(ui, -1, -2));
         }
 
-        private static Object entryRow(Object context, final LogStore.Entry entry, ThemeColors colors, final Controller controller,
+        private static Object entryRow(NativePage page, final LogStore.Entry entry, ThemeColors colors, final Controller controller,
                                        final File cacheDirectory, AndroidUiCalls ui) throws Exception {
+            Object context = page.activity;
             LogStore.Summary summary = entry.summary();
             Object row = linear(context, 0, ui);
             invoke(ui, row, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER_VERTICAL });
@@ -1452,12 +1580,15 @@ public final class LogPage {
             });
             add(ui, row, copyButton, linearParams(ui, iconSize, iconSize, 0));
             add(ui, row, exportButton, linearParams(ui, iconSize, iconSize, 0));
+            page.controls.add(copyButton);
+            page.controls.add(exportButton);
             return row;
         }
 
         /** Multi-select row: a checkbox replaces the per-row actions and the whole row toggles the entry. */
-        private static Object selectableRow(Object context, final LogStore.Entry entry, boolean checked, ThemeColors colors,
+        private static Object selectableRow(NativePage page, final LogStore.Entry entry, ThemeColors colors,
                                             final Controller controller, AndroidUiCalls ui) throws Exception {
+            Object context = page.activity;
             Object row = linear(context, 0, ui);
             invoke(ui, row, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER_VERTICAL });
             invoke(ui, row, "setMinimumHeight", new String[] { "int" }, new Object[] { dp(context, 64, ui) });
@@ -1467,7 +1598,7 @@ public final class LogPage {
             setClick(ui, row, toggle);
             setLongClick(ui, row, toggle);
             Object box = construct(ui, "com.google.android.material.checkbox.MaterialCheckBox", CONTEXT, context);
-            invoke(ui, box, "setChecked", new String[] { "boolean" }, new Object[] { Boolean.valueOf(checked) });
+            page.checkboxes.add(box);
             invoke(ui, box, "setClickable", new String[] { "boolean" }, new Object[] { Boolean.FALSE });
             invoke(ui, box, "setFocusable", new String[] { "boolean" }, new Object[] { Boolean.FALSE });
             add(ui, row, box, linearParams(ui, -2, -2, 0));
@@ -1475,15 +1606,14 @@ public final class LogPage {
             return row;
         }
 
-        private static void addSelectionActions(NativePage page, PageState state, ThemeColors colors, final Controller controller,
+        private static void addSelectionActions(NativePage page, ThemeColors colors, final Controller controller,
                                                 final File cacheDirectory, AndroidUiCalls ui) throws Exception {
             Object context = page.activity;
-            boolean all = state.chosen.size() == state.result.entries.size();
             Object actions = linear(context, 0, ui);
-            padding(ui, actions, 0, dp(context, 4, ui), 0, dp(context, 8, ui));
-            Object selectAll = selectionButton(context, all ? "取消全选" : "全选", colors.onTonal, colors.tonal, ui);
-            Object exportChosen = selectionButton(context, "导出所选", colors.onTonal, colors.tonal, ui);
-            Object deleteChosen = selectionButton(context, "删除所选", colors.onPrimary, colors.primary, ui);
+            padding(ui, actions, dp(context, 16, ui), dp(context, 4, ui), dp(context, 16, ui), dp(context, 8, ui));
+            Object selectAll = selectionButton(context, "全选", colors.onTonal, colors.tonal, ui);
+            Object exportChosen = selectionButton(context, "导出所选", colors.onPrimary, colors.primary, ui);
+            Object deleteChosen = selectionButton(context, "删除所选", colors.onTonal, colors.tonal, ui);
             setClick(ui, selectAll, new Runnable() { @Override public void run() { if (controller != null) controller.selectAll(); } });
             setClick(ui, exportChosen, new Runnable() {
                 @Override public void run() { if (controller != null) controller.exportChosen(cacheDirectory); }
@@ -1498,7 +1628,11 @@ public final class LogPage {
             add(ui, actions, selectAll, first);
             add(ui, actions, exportChosen, middle);
             add(ui, actions, deleteChosen, last);
-            add(ui, page.body, actions, newLayoutParams(ui, -1, -2));
+            page.selectionActions = actions;
+            page.selectAll = selectAll;
+            page.exportChosen = exportChosen;
+            page.deleteChosen = deleteChosen;
+            add(ui, page.root, actions, newLayoutParams(ui, -1, -2));
         }
 
         private static Object selectionButton(Object context, String value, Object textColor, Object background,
@@ -1605,6 +1739,8 @@ public final class LogPage {
             margins(ui, exportParams, dp(context, 6, ui), 0, 0, 0);
             add(ui, actions, copyButton, copyParams);
             add(ui, actions, exportButton, exportParams);
+            page.controls.add(copyButton);
+            page.controls.add(exportButton);
             add(ui, page.body, actions, newLayoutParams(ui, -1, -2));
 
             Object section = text(context, "内容预览", 14, colors.secondary, ui);
@@ -1612,7 +1748,7 @@ public final class LogPage {
             add(ui, page.body, section, newLayoutParams(ui, -1, -2));
             boolean hasPreview = !state.preview.isEmpty();
             Object previewCard = card(context, colors, ui);
-            Object preview = text(context, hasPreview ? state.preview : state.message, hasPreview ? 12 : 14,
+            Object preview = text(context, hasPreview ? state.preview : state.previewNotice, hasPreview ? 12 : 14,
                 hasPreview ? colors.onSurface : colors.secondary, ui);
             if (hasPreview) {
                 invoke(ui, preview, "setTextIsSelectable", new String[] { "boolean" }, new Object[] { Boolean.TRUE });
@@ -1622,7 +1758,7 @@ public final class LogPage {
             padding(ui, preview, dp(context, 12, ui), dp(context, 12, ui), dp(context, 12, ui), dp(context, 12, ui));
             add(ui, previewCard, preview, newLayoutParams(ui, -1, -2));
             add(ui, page.body, previewCard, cardParams(context, ui));
-            if (hasPreview && !state.message.isEmpty()) addLabel(page, state.message, 13, colors.secondary, ui);
+            if (hasPreview && !state.previewNotice.isEmpty()) addLabel(page, state.previewNotice, 13, colors.secondary, ui);
         }
 
         private static void addInfoRow(Object context, Object rows, String name, Object value, ThemeColors colors,
@@ -1637,7 +1773,7 @@ public final class LogPage {
 
         static void detachPage(NativePage page, AndroidUiCalls ui) throws Exception {
             setNavigationClick(ui, page.toolbar, null);
-            for (Object button : new Object[] { page.refreshButton, page.exportAllButton, page.deleteButton }) {
+            for (Object button : new Object[] { page.refreshButton, page.exportAllButton, page.selectButton, page.deleteButton }) {
                 if (button != null && invoke(ui, button, "getParent") == page.toolbar) {
                     invoke(ui, page.toolbar, "removeView", new String[] { VIEW }, new Object[] { button });
                 }
@@ -1771,7 +1907,7 @@ public final class LogPage {
             return view;
         }
         private static String shortTime(long millis) {
-            return new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(millis));
+            return new java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date(millis));
         }
         private static String fullTime(long millis) {
             return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date(millis));

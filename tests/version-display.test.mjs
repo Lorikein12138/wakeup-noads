@@ -249,8 +249,8 @@ function dispatchInvocation(sources, target, args, world) {
     if (method === 'OooO0oO') return item.titleId;
     if (method === 'OooO0o') return item.visible;
     if (method === 'OooOoO0') return item.value;
-    if (method === 'OooOOOO') return item.group === 'first' || item.group === 'single';
-    if (method === 'OooOOO') return item.group === 'last' || item.group === 'single';
+    if (method === 'OooOOO') return item.group === 'first' || item.group === 'single';
+    if (method === 'OooOOOO') return item.group === 'last' || item.group === 'single';
   }
   if (owner === 'Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooOOO0;') {
     const item = args[0];
@@ -1021,6 +1021,16 @@ test('actual settings adapter collapses blank rows and restores recycled visible
   assert.deepEqual(ordinaryVisible.itemView.background.states[1].drawable.cornerRadii.map(asFloat), [0, 0, 0, 0, 12, 12, 12, 12],
     'the completed last-row path applies bottom corner radii and square top corners');
   assert.equal(ordinaryVisible.itemView.divider.visibility, 8);
+
+  const middle = createInitialItem(1, 0, [0, 0, 0, 0], 'dark', 'middle');
+  await bind(root, middle, makeItem({ group: 'middle' }), null, { completeVisibleBind: true });
+  assert.deepEqual(middle.itemView.background.states[1].drawable.cornerRadii.map(asFloat), Array(8).fill(0),
+    'middle rows have square corners on both edges so adjacent rows join');
+
+  const single = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'single');
+  await bind(root, single, makeItem({ group: 'single' }), null, { completeVisibleBind: true });
+  assert.deepEqual(single.itemView.background.states[1].drawable.cornerRadii.map(asFloat), Array(8).fill(12),
+    'a one-row group rounds both outside edges');
 
   const originallyHidden = createInitialItem(1, 0, [0, 0, 0, 0], 'light', 'last');
   await bind(root, originallyHidden, makeItem({ type: 1, titleId: 0x7f13046f, title: '上课提醒', value: '', visible: false }));
