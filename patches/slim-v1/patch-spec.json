@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "baselineSha256": "CD5F58441D3AE50EADDF41964A5D0620A658AEAFB0CF46C905E01103E9054FE7",
+  "baselineSha256": "F8598D41DB7752822823B287D3F911EF3F5CA19D3CE4BFBDFFFE198446564C7C",
   "applicationId": "io.github.wakeupnoads",
   "packageIdentitySpecPath": "package-identity-spec.json",
   "operations": [
@@ -223,7 +223,7 @@
       "evidence": "E01",
       "relativePath": "apktool.yml",
       "fileScope": true,
-      "expectedOriginal": "  versionCode: 580\n  versionName: 6.9.0",
+      "expectedOriginal": "  versionCode: 582\n  versionName: 6.9.2",
       "replacement": "  versionCode: {{versionCode}}\n  versionName: {{releaseName}}",
       "expectedHits": 1,
       "finalAssertions": [
