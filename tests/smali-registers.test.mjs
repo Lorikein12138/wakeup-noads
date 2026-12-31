@@ -8,10 +8,10 @@ import { classHierarchy, introducedRegisterErrors, splitSmaliMethods } from './s
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const specDirectory = path.resolve('patches/slim-v1');
-const splashPath = 'smali_classes6/com/suda/yzune/wakeupschedule/SplashActivity.smali';
-const netPath = 'smali_classes3/com/baidu/homework/common/net/OooOo00.smali';
-const rc4Path = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/oo000o.smali';
-const encryptNetPath = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali';
+const splashPath = 'smali_classes4/com/suda/yzune/wakeupschedule/SplashActivity.smali';
+const netPath = 'smali_classes2/com/baidu/homework/common/net/OooOo00.smali';
+const rc4Path = 'smali_classes4/com/suda/yzune/wakeupschedule/networking/oo000o.smali';
+const encryptNetPath = 'smali_classes4/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali';
 
 async function loadOperations() {
   const spec = JSON.parse(await readFile(path.join(specDirectory, 'patch-spec.json'), 'utf8'));
@@ -80,7 +80,7 @@ test('the checker rejects the cold-start integer log-tag mutation at the SplashA
   await applyPatchSpec({ root, specPath });
   const findings = await introducedErrors(root, [splashPath]);
   assert.equal(findings.length, 1);
-  assert.match(findings[0], /public final o0ooOoO\(\)V/);
+  assert.match(findings[0], /public final o00000\(\)V/);
   assert.ok(findings[0].includes('v3 is int, expected reference Ljava/lang/String;'), findings[0]);
   assert.ok(findings[0].includes('invoke-static {v3, v0}'), findings[0]);
 });

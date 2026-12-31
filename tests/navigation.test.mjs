@@ -8,17 +8,17 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
-const activityPath = 'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity.smali';
-const tabsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/MainAiTitleTabView.smali';
-const listenerPath = 'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/MainAiTitleTabView$OooO0OO.smali';
-const adapterPath = 'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/OooOo.smali';
-const switchesPath = 'smali_classes6/o0OOo0Oo.1/o0O0O00.smali';
-const callbackPath = 'smali_classes6/o0OOo0Oo.1/o0OO00O.smali';
+const activityPath = 'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity.smali';
+const tabsPath = 'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/MainAiTitleTabView.smali';
+const listenerPath = 'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/MainAiTitleTabView$OooO0OO.smali';
+const adapterPath = 'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/OooOo.smali';
+const switchesPath = 'smali_classes4/o0Ooo0o0.6/o00O0000.smali';
+const callbackPath = 'smali_classes4/o0Ooo0o0.6/o000OOo0.smali';
 const activityClass = 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity;';
 const tabsClass = 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/MainAiTitleTabView;';
 const adapterClass = 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/OooOo;';
-const switchesClass = 'Lo0OOo0Oo/o0O0O00;';
-const callbackClass = 'Lo0OOo0Oo/o0OO00O;';
+const switchesClass = 'Lo0Ooo0o0/o00O0000;';
+const callbackClass = 'Lo0Ooo0o0/o000OOo0;';
 const entryClass = 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/o00Oo0;';
 const scheduleFragment = 'Lcom/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment;';
 const profileFragment = 'Lcom/suda/yzune/wakeupschedule/profile/pages/main/ProfileMainFragment;';
@@ -114,7 +114,7 @@ function pagerExecuteMethod(source, descriptor, args, world) {
     const owner = `${match[3]};`;
     const name = match[4];
     const descriptorText = match[5];
-    if (owner === activityClass && (name === 'o00000O0' || name === 'o00000')) return name === 'o00000O0' ? world.pager : world.tab;
+    if (owner === activityClass && (name === 'o0000O0O' || name === 'o0000O0')) return name === 'o0000O0O' ? world.pager : world.tab;
     if (owner === activityClass && ['slimInstallPagerBounds', 'slimSyncPagerBounds', 'slimRemovePagerBounds'].includes(name)) {
       const targetDescriptor = `private ${name}()V`;
       return pagerExecuteMethod(source, targetDescriptor, receiverAndArgs, world);
@@ -290,13 +290,13 @@ function tabExecuteMethod(source, callbackSource, descriptor, args, world) {
     if (owner === 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/MainAiTitleTabView$OooO0OO;') {
       const callDescriptor = `${name}${targetDescriptor}`;
       if (name === '<init>') {
-        receiver.o00OOOOo = callArgs[0]; receiver.oOooo0o = callArgs[1];
+        receiver.o00Oo0o0 = callArgs[0]; receiver.o00Oo0o = callArgs[1];
         return undefined;
       }
       return tabExecuteMethod(source, callbackSource, callDescriptor, [receiver, ...callArgs], world);
     }
     if (owner === 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/OooOo;') {
-      if (name === 'OooO0O0') return receiver.tabs;
+      if (name === 'OooO0OO') return receiver.tabs;
       if (name === 'getCount') return receiver.tabs.length;
     }
     if (owner === entryClass && name === 'OooO0O0') return receiver.id;
@@ -311,13 +311,13 @@ function tabExecuteMethod(source, callbackSource, descriptor, args, world) {
     if (owner === 'Lkotlin/jvm/functions/Function0;' && name === 'invoke') return receiver.night;
     if (owner === 'Lcom/suda/yzune/wakeupschedule/persistence/data/local/ScheduleSpUtils;' && name === 'OooO0Oo') return world.preferenceNight;
     if (owner === 'Lkotlin/Lazy;' && name === 'getValue') return receiver.value;
-    if (owner === 'Landroidx/core/view/ViewGroupKt;' && name === 'getChildren') return { items: callArgs[0].children };
+    if (owner === 'Landroidx/core/view/ViewGroupKt;' && name === 'OooO0O0') return { items: callArgs[0].children };
     if (owner === 'Lkotlin/sequences/Sequence;' && name === 'iterator') return { items: receiver.items, index: 0 };
     if (owner === 'Ljava/util/List;' && name === 'iterator') return { items: receiver, index: 0 };
     if (owner === 'Ljava/util/Iterator;' && name === 'hasNext') return receiver.index < receiver.items.length;
     if (owner === 'Ljava/util/Iterator;' && name === 'next') return receiver.items[receiver.index++];
     if (owner === 'Ljava/util/List;' && name === 'get') return receiver[callArgs[0]] ?? null;
-    if (owner === 'Lkotlin/collections/o00000O;' && name === 'getOrNull') return callArgs[0][callArgs[1]] ?? null;
+    if (owner === 'Lkotlin/collections/o00000O0;' && name === 'getOrNull') return callArgs[0][callArgs[1]] ?? null;
     if (owner === 'Ljava/lang/String;' && name === 'hashCode') {
       let result = 0; for (const character of receiver) result = (Math.imul(result, 31) + character.charCodeAt(0)) | 0; return result;
     }
@@ -334,16 +334,16 @@ function tabExecuteMethod(source, callbackSource, descriptor, args, world) {
       const hex = Number.parseInt(text.slice(1), 16);
       return (text.length === 7 ? (0xff000000 | hex) : ((hex & 0xff) << 24) | (hex >>> 8)) | 0;
     }
-    if (owner === 'Landroidx/core/graphics/ColorUtils;' && name === 'setAlphaComponent') {
+    if (owner === 'Loo000o/OooOOO;' && name === 'OooOO0O') {
       assert.ok(callArgs[1] >= 0 && callArgs[1] <= 255, 'production ColorUtils receives an 8-bit alpha');
       return ((callArgs[0] & 0x00ffffff) | (callArgs[1] << 24)) | 0;
     }
-    if (owner === 'Lkotlin/text/o000OOo;' && name === 'startsWith$default') {
+    if (owner === 'Lkotlin/text/oo0o0Oo;' && name === 'startsWith$default') {
       const value = callArgs[2] ? callArgs[0].toLowerCase() : callArgs[0];
       const prefix = callArgs[2] ? callArgs[1].toLowerCase() : callArgs[1];
       return value.startsWith(prefix);
     }
-    if (owner === 'Lkotlin/text/o00000O;' && name === 'removePrefix') return callArgs[0].startsWith(callArgs[1]) ? callArgs[0].slice(callArgs[1].length) : callArgs[0];
+    if (owner === 'Lkotlin/text/o00000;' && name === 'removePrefix') return callArgs[0].startsWith(callArgs[1]) ? callArgs[0].slice(callArgs[1].length) : callArgs[0];
     if (owner === 'Landroid/view/View;' && name === 'setBackgroundColor') { receiver.backgroundColor = callArgs[0] | 0; return undefined; }
     if (owner === 'Landroid/view/View;' && name === 'setVisibility') { receiver.visibility = callArgs[0]; return undefined; }
     if (owner === 'Landroid/view/View;' && name === 'findViewById') return receiver.views.get(callArgs[0]) ?? null;
@@ -356,12 +356,12 @@ function tabExecuteMethod(source, callbackSource, descriptor, args, world) {
     if (owner === 'Landroid/widget/TextView;' && name === 'setTextColor') { receiver.textColor = callArgs[0] | 0; return undefined; }
     if (owner === 'Landroidx/appcompat/widget/AppCompatImageView;' && name === 'setImageResource') { receiver.imageResource = callArgs[0]; return undefined; }
     if (owner === 'Ljava/lang/Math;' && name === 'rint') return Math.round(callArgs[0]);
-    if (owner === 'Lo0O0ooO/o0OOO0o;' && name === 'OooO0o') return world.density;
-    if (owner === 'Lo00/OooO;' && name === 'OooOOOo') return undefined;
+    if (owner === 'Lo00OoooO/o0OoOo0;' && name === 'OooO0o') return world.density;
+    if (owner === 'Lo00OooOo/o000oOoO;' && name === 'OooOOOo') return undefined;
     if (owner === 'Lkotlin/jvm/internal/Intrinsics;' && name === 'areEqual') return callArgs[0] === callArgs[1];
     if (owner === 'Lkotlin/jvm/internal/Intrinsics;' && ['checkNotNull', 'checkNotNullParameter', 'checkNotNullExpressionValue'].includes(name)) return undefined;
     if (owner === 'Lkotlin/jvm/internal/Intrinsics;' && name === 'throwUninitializedPropertyAccessException') throw new Error('unexpected null check failure in official tab code');
-    if (owner === 'Lkotlin/jvm/functions/Function2;' && name === 'invoke') {
+    if (owner === 'LoOo000oo/o00Ooo;' && name === 'invoke') {
       const emitted = [callArgs[0], callArgs[1]];
       world.pageStyle.push(emitted);
       return undefined;
@@ -438,8 +438,8 @@ function extractTabAdditions(onCreate) {
   const tabs = new Map();
   const added = [];
   const factories = new Map([
-    ['Lo0o000OO/o00Ooo;', scheduleFragment],
-    ['Lo0Oooo0o/o000O00;', profileFragment],
+    ['Lo0oOoooo/oO00OOOo;', scheduleFragment],
+    ['Lo0oOoOO0/o000;', profileFragment],
     ['Lo0OOooO/o0O0O00;', 'Lcom/suda/yzune/wakeupschedule/calendar/pages/main/CalendarFragment;'],
   ]);
   let pendingFragment = null;
@@ -491,7 +491,7 @@ function extractTabAdditions(onCreate) {
 }
 
 function hasTwoHomeTabContract(onCreate, tabs) {
-  return !/Lo0OOo0Oo\/o0O0O00;->OooOOOO\(\)Z/.test(onCreate)
+  return !/Lo0Ooo0o0\/o00O0000;->OooOOOO\(\)Z/.test(onCreate)
     && tabs.length === 2
     && tabs[0].id === 'schedule'
     && tabs[1].id === 'mine';
@@ -528,7 +528,7 @@ function makeTabBinding(input) {
   const tabViews = adapter.tabs.map(() => {
     const title = { textSize: 14, textColor: 0, alpha: 0, translationX: -1 };
     const icon = { imageResource: 0, visibility: 0 };
-    return { title, icon, views: new Map([[0x7f090d91, title], [0x7f09040c, icon]]) };
+    return { title, icon, views: new Map([[0x7f090ac7, title], [0x7f09040c, icon]]) };
   });
   const backgroundImage = { visibility: 0, drawable: input.drawable, imageResource: 0 };
   const tab = {
@@ -633,8 +633,8 @@ test('home assembles only schedule and mine while the upstream calendar class re
   ]);
   assert.equal(hasTwoHomeTabContract(onCreate, tabs), true, 'the patched onCreate has exactly the retained two tabs');
   const factoryPaths = [
-    ['smali_classes6/o0o000OO/o00Ooo.smali', scheduleFragment],
-    ['smali_classes6/o0Oooo0o.7/o000O00.smali', profileFragment],
+    ['smali_classes5/o0oOoooo/oO00OOOo.smali', scheduleFragment],
+    ['smali_classes4/o0oOoOO0.12/o000.smali', profileFragment],
   ];
   for (const [relative, fragment] of factoryPaths) {
     assert.ok((await readFile(path.join(baseline, relative), 'utf8')).includes('new-instance v0, ' + fragment));
@@ -649,7 +649,7 @@ test('home assembles only schedule and mine while the upstream calendar class re
     'the upstream calendar metadata remains, while its list insertion is disabled');
   assert.doesNotMatch(onCreate, /const-string v6, "calendar"[\s\S]*?invoke-direct \{v2, v6, v7, v5\}, [^\n]+\n(?:\s|\.line \d+)*invoke-virtual \{p1, v2\}, Ljava\/util\/ArrayList;->add\(Ljava\/lang\/Object;\)Z/,
     'the calendar object is not added to the home adapter');
-  assert.equal((await readFile(path.join(baseline, 'smali_classes6/com/suda/yzune/wakeupschedule/calendar/pages/main/CalendarFragment.smali'), 'utf8')).includes('.class '), true,
+  assert.equal((await readFile(path.join(baseline, 'smali_classes4/com/suda/yzune/wakeupschedule/calendar/pages/main/CalendarFragment.smali'), 'utf8')).includes('.class '), true,
     'the upstream calendar implementation remains in the APK but is not reachable from home');
   assert.doesNotMatch(onCreate, /AssistantFragment|const-string(?:\/jumbo)? v\d+, "(?:assistant|learn)"/);
 });
@@ -665,19 +665,19 @@ test('the removed calendar AB patch cannot restore a fixed tab in either AB stat
     assert.deepEqual(extractTabAdditions(onCreate).map(({ id }) => id), ['schedule', 'mine'], `AB value ${abValue} has no calendar call site to enable`);
   }
   assert.doesNotMatch(onCreate, /const-string v6, "calendar"[\s\S]*?invoke-direct \{v2, v6, v7, v5\}, [^\n]+\n(?:\s|\.line \d+)*invoke-virtual \{p1, v2\}, Ljava\/util\/ArrayList;->add\(Ljava\/lang\/Object;\)Z/);
-  assert.doesNotMatch(onCreate, /Lo0OOo0Oo\/o0O0O00;->OooOOOO\(\)Z/);
+  assert.doesNotMatch(onCreate, /Lo0Ooo0o0\/o00O0000;->OooOOOO\(\)Z/);
 });
 
 test('home inflates its single layout without constructing the banner controller', async (t) => {
   const root = await patchedFixture(t);
   const original = await readSmaliMethod(baseline, activityPath, activityClass, 'public onCreate(Landroid/os/Bundle;)V');
   const onCreate = await readSmaliMethod(root, activityPath, activityClass, 'public onCreate(Landroid/os/Bundle;)V');
-  assert.match(original, /new-instance v0, Lo0o00ooo\/o000000;[\s\S]*iput-object v0, v1, [^\n]+->o00OOOo:Lo0o00ooo\/o000000;/);
-  assert.doesNotMatch(onCreate, /bottom_banner|Lo0o00ooo\/o000000;/);
-  assert.match(onCreate, /o0000oo;->OooO0OO\(Landroid\/view\/LayoutInflater;\)[\s\S]*MainAiTitleTabView;->setOnPageStyleChanged\([\s\S]*->setContentView\(Landroid\/view\/View;\)/);
+  assert.match(original, /new-instance v0, Lo0oo0oO\/o00OOO00;[\s\S]*iput-object v0, v1, [^\n]+->o00Oo0oo:Lo0oo0oO\/o00OOO00;/);
+  assert.doesNotMatch(onCreate, /bottom_banner|Lo0oo0oO\/o00OOO00;/);
+  assert.match(onCreate, /Oooo0;->OooO0OO\(Landroid\/view\/LayoutInflater;\)[\s\S]*MainAiTitleTabView;->setOnPageStyleChanged\([\s\S]*->setContentView\(Landroid\/view\/View;\)/);
   for (const method of ['onPause', 'onResume', 'onDestroy']) {
     const handler = await readSmaliMethod(root, activityPath, activityClass, 'public ' + method + '()V');
-    assert.match(handler, /iget-object v0, v2, [^\n]+->o00OOOo:Lo0o00ooo\/o000000;\s+(?:\.line \d+\s+)*if-eqz v0, :cond_1[\s\S]*invoke-virtual \{v0\}, Lo0o00ooo\/o000000;->\w+\(\)V[\s\S]*:cond_1/);
+    assert.match(handler, /iget-object v0, v2, [^\n]+->o00Oo0oo:Lo0oo0oO\/o00OOO00;\s+(?:\.line \d+\s+)*if-eqz v0, :cond_1[\s\S]*invoke-virtual \{v0\}, Lo0oo0oO\/o00OOO00;->\w+\(\)V[\s\S]*:cond_1/);
   }
 });
 
@@ -685,11 +685,11 @@ test('schedule and mine IDs resolve against the actual two tabs; all other IDs f
   const root = await patchedFixture(t);
   const onCreate = await readSmaliMethod(root, activityPath, activityClass, 'public onCreate(Landroid/os/Bundle;)V');
   const tabs = extractTabAdditions(onCreate);
-  const adapter = await readSmaliMethod(root, adapterPath, adapterClass, 'public final OooO00o(Ljava/lang/String;)I');
-  const route = await readSmaliMethod(root, activityPath, activityClass, 'public OooOOOo(Ljava/lang/String;)V');
+  const adapter = await readSmaliMethod(root, adapterPath, adapterClass, 'public final OooO0O0(Ljava/lang/String;)I');
+  const route = await readSmaliMethod(root, activityPath, activityClass, 'public Oooo0oo(Ljava/lang/String;)V');
   assert.match(adapter, /Iterable;->iterator\(\)[\s\S]*?const\/4 v2, -0x1[\s\S]*?const\/4 v3, 0x0/);
   assert.match(adapter, /o00Oo0;->OooO0O0\(\)Ljava\/lang\/String;[\s\S]*?if-eqz v4, :cond_2[\s\S]*?return v3[\s\S]*?:cond_3[\s\S]*?return v2/);
-  assert.match(route, /OooOo;->OooO00o\(Ljava\/lang\/String;\)I[\s\S]*?if-gez p1, :slim_v1_schedule_tab_resolved[\s\S]*?const-string p1, "schedule"[\s\S]*?setCurrentItem\(I\)V/);
+  assert.match(route, /OooOo;->OooO0O0\(Ljava\/lang\/String;\)I[\s\S]*?if-gez p1, :slim_v1_schedule_tab_resolved[\s\S]*?const-string p1, "schedule"[\s\S]*?setCurrentItem\(I\)V/);
   const resolve = (id) => {
     const found = tabs.findIndex((tab) => tab.id === id);
     return found >= 0 ? found : tabs.findIndex((tab) => tab.id === 'schedule');
@@ -698,12 +698,12 @@ test('schedule and mine IDs resolve against the actual two tabs; all other IDs f
   for (const id of ['calendar', 'learn', 'assistant', 'unknown', '']) assert.equal(tabs[resolve(id)].id, 'schedule');
   assert.match(route, /const-string p1, "schedule"/);
 
-  const initial = await readSmaliMethod(root, activityPath, activityClass, 'public final o0000oO()V');
+  const initial = await readSmaliMethod(root, activityPath, activityClass, 'public final o0000o0O()V');
   const newIntent = await readSmaliMethod(root, activityPath, activityClass, 'public onNewIntent(Landroid/content/Intent;)V');
   assert.match(initial, /getIntent\(\)[\s\S]*?const-string v3, "select_tab_id"[\s\S]*?hasExtra\(Ljava\/lang\/String;\)Z[\s\S]*?getStringExtra\(Ljava\/lang\/String;\)/);
-  assert.match(initial, /const-string v0, "schedule"[\s\S]*?OooOOOo\(Ljava\/lang\/String;\)V/);
-  assert.match(newIntent, /getStringExtra\(Ljava\/lang\/String;\)[\s\S]*?if-nez p1, :cond_2[\s\S]*?const-string p1, "schedule"[\s\S]*?OooOOOo\(Ljava\/lang\/String;\)V/);
-  assert.match(newIntent, /const-string v0, "only_select_tab"[\s\S]*?setIntent\(Landroid\/content\/Intent;\)V[\s\S]*?o0000oO\(\)V/);
+  assert.match(initial, /const-string v0, "schedule"[\s\S]*?Oooo0oo\(Ljava\/lang\/String;\)V/);
+  assert.match(newIntent, /getStringExtra\(Ljava\/lang\/String;\)[\s\S]*?if-nez p1, :cond_2[\s\S]*?const-string p1, "schedule"[\s\S]*?Oooo0oo\(Ljava\/lang\/String;\)V/);
+  assert.match(newIntent, /const-string v0, "only_select_tab"[\s\S]*?setIntent\(Landroid\/content\/Intent;\)V[\s\S]*?o0000o0O\(\)V/);
   assert.equal(/const-string v3, "select_tab_id"[\s\S]*?hasExtra\(Ljava\/lang\/String;\)Z[\s\S]*?getStringExtra\(Ljava\/lang\/String;\)/.test(initial), true,
     'the initial request key is prepared, checked for presence, then read');
   assert.equal(/getStringExtra[\s\S]*?if-nez p1, :cond_2[\s\S]*?const-string p1, "schedule"/.test(newIntent), true,
@@ -714,7 +714,7 @@ test('schedule and mine IDs resolve against the actual two tabs; all other IDs f
 test('routing state and home page gesture instructions remain at baseline', async (t) => {
   const root = await patchedFixture(t);
   for (const signature of [
-    'public final o0000oO()V',
+    'public final o0000o0O()V',
     'public onNewIntent(Landroid/content/Intent;)V',
     'public onSaveInstanceState(Landroid/os/Bundle;)V',
   ]) {
@@ -744,7 +744,7 @@ test('tab labels and page callbacks continue to use the adapter list and dynamic
   const setViewPager = await readSmaliMethod(root, tabsPath, tabsClass, 'public final setViewPager(Landroidx/viewpager/widget/ViewPager;Lkotlin/jvm/functions/Function0;)V');
   assert.match(loadTabs, /Iterable;->iterator\(\)[\s\S]*?Iterator;->hasNext\(\)Z[\s\S]*?Iterator;->next\(\)/);
   assert.match(loadTabs, /add-int\/lit8 v4, v3, 0x1[\s\S]*?o00Oo0;->OooO0OO\(\)Ljava\/lang\/String;[\s\S]*?MainAiTitleTabView\$OooO0O0;-><init>\(Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/MainAiTitleTabView;ILjava\/lang\/String;\)V/);
-  assert.match(setViewPager, /OooOo;->OooO0O0\(\)Ljava\/util\/List;[\s\S]*?loadTabs\(Ljava\/util\/List;\)V[\s\S]*?getCount\(\)I/);
+  assert.match(setViewPager, /OooOo;->OooO0OO\(\)Ljava\/util\/List;[\s\S]*?loadTabs\(Ljava\/util\/List;\)V[\s\S]*?getCount\(\)I/);
 });
 
 test('production initial tab refresh uses the official palette for every current page and later refresh path', async (t) => {
@@ -792,18 +792,18 @@ test('joint offline/network patch keeps the two-tab home local and preserves onl
   const tabs = extractTabAdditions(onCreate);
   assert.equal(hasTwoHomeTabContract(onCreate, tabs), true, 'the joint patch retains only schedule and mine');
   const switches = await readSmaliMethod(root, switchesPath, switchesClass, 'public static final OooOO0o()Z');
-  const callback = await readSmaliMethod(root, callbackPath, callbackClass, 'public static final OooO0OO(Landroid/content/Context;Lo000oo0O/Oooo000;)V');
+  const callback = await readSmaliMethod(root, callbackPath, callbackClass, 'public static final OooO0OO(Landroid/content/Context;Lo00OoOo0/OooOO0O;)V');
   assert.match(switches, /const\/4 v0, 0x0[\s\S]*?return v0/);
   assert.match(callback, /OooO00o\(Ljava\/lang\/Object;\)V[\s\S]*?return-void/);
   assert.doesNotMatch(callback, /enqueue|execute|startActivity|Http|Request|->OooO0OO\(/);
 
-  const localTasks = await readSmaliMethod(root, activityPath, activityClass, 'public final o000000O()V');
+  const localTasks = await readSmaliMethod(root, activityPath, activityClass, 'public final o0000oo()V');
   assert.match(localTasks, /ScheduleActivity\$OooO0OO;-><init>/);
   assert.match(localTasks, /ScheduleActivity\$OooO0o;-><init>/);
-  assert.match(localTasks, /iget-object v4, p0, Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/ScheduleActivity;->\w+:Lo0O0OoO0\/OooOo00;[\s\S]*?invoke-virtual \{v4, v2\}, Lo0O0OoO0\/OooOo00;->OooO0o\(\[Lcom\/homework\/launchmanager\/task\/OooO00o;\)/);
+  assert.match(localTasks, /iget-object v4, p0, Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/ScheduleActivity;->\w+:Lo0OOOoO\/o00000O;[\s\S]*?invoke-virtual \{v4, v2\}, Lo0OOOoO\/o00000O;->OooO0o\(\[Lcom\/homework\/launchmanager\/task\/OooO00o;\)/);
   for (const signature of [
-    'public final o0000O00()V',
-    'public final o00000OO(Landroid/content/Intent;)V',
+    'public final o0000OoO()V',
+    'public final o0000O(Landroid/content/Intent;)V',
   ]) assert.match(await readSmaliMethod(root, activityPath, activityClass, signature), /\.locals 0\s+return-void/, `${signature} stays disabled`);
 });
 
@@ -816,7 +816,7 @@ test('production pager listener keeps the bottom sheet above the real home tabs'
   assert.equal((onCreate.match(/slimInstallPagerBounds\(\)V/g) ?? []).length, 1);
   assert.ok(onCreate.indexOf('setViewPager(Landroidx/viewpager/widget/ViewPager;') < onCreate.indexOf('slimInstallPagerBounds()V'));
   assert.equal((onDestroy.match(/slimRemovePagerBounds\(\)V/g) ?? []).length, 1);
-  const destroySuper = onDestroy.indexOf('invoke-super {p0}, Landroidx/appcompat/app/AppCompatActivity;->onDestroy()V');
+  const destroySuper = onDestroy.indexOf('invoke-super {p0}, Landroidx/appcompat/app/OooO0O0;->onDestroy()V');
   assert.ok(destroySuper >= 0);
   assert.ok(onDestroy.indexOf('slimRemovePagerBounds()V') < destroySuper);
   for (const descriptor of [

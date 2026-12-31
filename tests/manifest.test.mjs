@@ -9,12 +9,12 @@ const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const manifestPath = 'AndroidManifest.xml';
 const schedulePackage = 'com/suda/yzune/wakeupschedule/schedule/pages/main';
-const schedulePath = `smali_classes6/${schedulePackage}`;
+const schedulePath = `smali_classes5/${schedulePackage}`;
 const mainStyleFragment = 'Lcom/suda/yzune/wakeupschedule/schedulesettings/pages/style/ScheduleSettingsStyleFragment;';
 const scheduleClassFiles = new Map([
   ...['ScheduleMainFragment', 'ScheduleMainFragment$OooO', 'o0O00000'].map((name) => [name, `${schedulePath}/${name}.smali`]),
-  ['MainStyleFragment', `smali_classes6/${mainStyleFragment.slice(1, -1)}.smali`],
-  ['SchedulePopup', 'smali_classes6/o0o00ooo.7/o000000$OooO0O0.smali'],
+  ['MainStyleFragment', `smali_classes5/${mainStyleFragment.slice(1, -1)}.smali`],
+  ['SchedulePopup', 'smali_classes5/o0oo0oO.2/o00OOO00$OooO0O0.smali'],
 ]);
 const scheduleFiles = [...scheduleClassFiles.values()];
 
@@ -81,7 +81,7 @@ async function patchedFixture(t, { schedule = false } = {}) {
   const fullSpec = JSON.parse(await readFile('patches/slim-v1/patch-spec.json', 'utf8'));
   const operations = fullSpec.operations.filter((operation) =>
     operation.id.startsWith('T15-E01-') && operation.relativePath === manifestPath);
-  assert.equal(operations.length, 210, 'the source manifest was expanded into exact component operations');
+  assert.equal(operations.length, 168, 'the source manifest was expanded into exact component operations');
   if (schedule) {
     for (const file of scheduleFiles) {
       await mkdir(path.dirname(path.join(root, file)), { recursive: true });
@@ -99,7 +99,7 @@ test('T15 expands every exact Manifest close rule into a counted component allow
   const { operations, rules } = await patchedFixture(t);
   const original = await readFile(path.join(baseline, manifestPath), 'utf8');
   const components = scanComponents(original);
-  assert.equal(rules.length, 11);
+  assert.equal(rules.length, 12);
   const expectedNames = rules.flatMap((rule) => {
     const actualNames = components.filter((component) => ruleMatches(rule, component.name)).map((component) => component.name).sort();
     assert.equal(actualNames.length, rule.expectedHits, rule.id);
@@ -167,7 +167,7 @@ test('T15 schedule menu and VIP handlers do not reference closed components in t
   ]) {
     assert.match(method('ScheduleMainFragment', descriptor).canonicalBody, /^\.locals 0\nreturn-void$/);
   }
-  assert.match(method('SchedulePopup', 'OooOOOo(Lo0o00ooo/o000000;)Lkotlin/Unit;').canonicalBody,
+  assert.match(method('SchedulePopup', 'OooOOOo(Lo0oo0oO/o00OOO00;)Lkotlin/Unit;').canonicalBody,
     /^\.locals 0\nsget-object p0, Lkotlin\/Unit;->INSTANCE:Lkotlin\/Unit;\nreturn-object p0$/);
   // The VIP skin prompt's "去开通" button would otherwise open the closed cashier (from=skin1).
   assert.match(method('MainStyleFragment',
@@ -180,11 +180,11 @@ test('T15 schedule menu and VIP handlers do not reference closed components in t
   const [, gone, visible] = visibility;
   assert.ok(item.includes([
     'invoke-virtual {v0, p1}, Landroid/view/View;->setId(I)V',
-    'const v1, 0x7f09076c',
+    'const v1, 0x7f0904ae',
     `if-eq p1, v1, ${gone}`,
-    'const v1, 0x7f09076e',
+    'const v1, 0x7f0904b0',
     `if-eq p1, v1, ${gone}`,
-    'const v1, 0x7f09076f',
+    'const v1, 0x7f0904b1',
     `if-ne p1, v1, ${visible}`,
     gone,
   ].join('\n')), 'only the widget, night mode and simple mode IDs enter the GONE branch');

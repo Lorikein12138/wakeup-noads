@@ -8,22 +8,22 @@ import { hasSmaliInvoke, readSmaliMethod, sameExecutableSmaliMethod, smaliInvoke
 
 const root = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const cache = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
-const relativePath = 'smali_classes6/o0OoOOo.5/o0000Ooo.smali';
-const baseutilRelativePath = 'smali_classes6/o0oOoO.5/o000OO.smali';
-const classDescriptor = 'Lo0OoOOo/o0000Ooo;';
+const relativePath = 'smali_classes4/o0o0OOo0.1/o0000O00.smali';
+const baseutilRelativePath = 'smali_classes5/oO0000O/OooO00o.smali';
+const classDescriptor = 'Lo0o0OOo0/o0000O00;';
 const publicParams = {
-  path: 'smali_classes6/com/suda/yzune/wakeupschedule/networking/OooOOO0.smali',
+  path: 'smali_classes4/com/suda/yzune/wakeupschedule/networking/OooOOO0.smali',
   type: 'Lcom/suda/yzune/wakeupschedule/networking/OooOOO0;',
   method: 'public OooOOOO(Ljava/lang/reflect/Type;Ljava/util/List;)V',
 };
 const parserGroup = 'com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/';
 const schoolSession = {
-  path: 'smali_classes6/' + parserGroup + 'ScheduleImportFragmentV1.smali',
+  path: 'smali_classes5/' + parserGroup + 'ScheduleImportFragmentV1.smali',
   type: 'L' + parserGroup + 'ScheduleImportFragmentV1;',
   method: 'public onDestroyView()V',
 };
 const schoolPlugin = {
-  path: 'smali_classes6/' + parserGroup + 'ScheduleImportFragmentV1$OooO.smali',
+  path: 'smali_classes5/' + parserGroup + 'ScheduleImportFragmentV1$OooO.smali',
   type: 'L' + parserGroup + 'ScheduleImportFragmentV1$OooO;',
   method: 'public OooO0O0(Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/ScriptEnpluginBean;)V',
 };
@@ -117,8 +117,8 @@ test('error cleanup completes once locally without app-account request or relaun
   ]) assert.equal(cleanupMethod.split(localClear).length - 1, 1, `${localClear} remains once`);
   const localToast = 'o00Ooo;->OooO0O0(Landroid/content/Context;Ljava/lang/CharSequence;)V';
   assert.equal(errorMethod.split(localToast).length - 1, 1, 'original local error notice completes once');
-  assert.equal(errorMethod.split('o0000Ooo;->OooOOO0()V').length - 1, 1, 'the error path invokes local cleanup once');
-  assert.equal(cleanupMethod.split('Lo0OoOo00/o000000O;->OooO0oo()V').length - 1, 1, 'local logout state notification remains');
+  assert.equal(errorMethod.split('o0000O00;->OooOOO0()V').length - 1, 1, 'the error path invokes local cleanup once');
+  assert.equal(cleanupMethod.split('Lo0o0OOoO/o00O00o0;->OooO0oo()V').length - 1, 1, 'local logout state notification remains');
   assert.doesNotMatch(errorMethod, /Login[^;]*Activity;|->startActivity(?:ForResult)?\(/);
   for (const method of [cleanupMethod, preoptimize]) {
     assert.doesNotMatch(method, /Saas_submit_logout|Oooo000\(Landroid\/content\/Context;|JiguangCallback/);
@@ -156,13 +156,13 @@ test('T30 rejects account, public parameter, Cookie, and school plugin mutations
   const mutations = [
     {
       id: 'dxuss-empty', relativePath, classDescriptor, descriptor: readOnlyMethods[0],
-      edge: 'o0000Ooo;->OooOO0(Ljava/lang/Enum;)Ljava/lang/String;',
-      replace: (method) => method.replace('invoke-static {v0}, Lo00oOoo/o0000Ooo;->OooOO0(Ljava/lang/Enum;)Ljava/lang/String;', 'const/4 v0, 0x0'),
+      edge: 'o000000;->OooOO0(Ljava/lang/Enum;)Ljava/lang/String;',
+      replace: (method) => method.replace('invoke-static {v0}, Lo00Ooooo/o000000;->OooOO0(Ljava/lang/Enum;)Ljava/lang/String;', 'const/4 v0, 0x0'),
     },
     {
       id: 'userinfo-null', relativePath, classDescriptor, descriptor: readOnlyMethods[1],
-      edge: 'o0000Ooo;->OooO0oo(Ljava/lang/Enum;Ljava/lang/Class;)Ljava/lang/Object;',
-      replace: (method) => method.replace('invoke-static {v0, v1}, Lo00oOoo/o0000Ooo;->OooO0oo(Ljava/lang/Enum;Ljava/lang/Class;)Ljava/lang/Object;', 'const/4 v0, 0x0'),
+      edge: 'o000000;->OooO0oo(Ljava/lang/Enum;Ljava/lang/Class;)Ljava/lang/Object;',
+      replace: (method) => method.replace('invoke-static {v0, v1}, Lo00Ooooo/o000000;->OooO0oo(Ljava/lang/Enum;Ljava/lang/Class;)Ljava/lang/Object;', 'const/4 v0, 0x0'),
     },
     {
       id: 'session-always-false', relativePath, classDescriptor, descriptor: readOnlyMethods[2],
@@ -171,8 +171,8 @@ test('T30 rejects account, public parameter, Cookie, and school plugin mutations
     {
       id: 'public-params-session-omitted',
       relativePath: publicParams.path, classDescriptor: publicParams.type, descriptor: publicParams.method,
-      edge: 'o0000Ooo;->OooOO0()Z',
-      replace: (method) => method.replace('invoke-static {}, Lo0OoOOo/o0000Ooo;->OooOO0()Z', 'const/4 v0, 0x0'),
+      edge: 'o0000O00;->OooOO0()Z',
+      replace: (method) => method.replace('invoke-static {}, Lo0o0OOo0/o0000O00;->OooOO0()Z', 'const/4 v0, 0x0'),
     },
     {
       id: 'school-cookie-teardown-removed',
@@ -221,20 +221,20 @@ test('E41 redaction patch keeps loader fallback, cached-token reads, and native 
   await writeFile(specPath, JSON.stringify({ schemaVersion: 1, applicationId: 'io.github.wakeupnoads', operations }, null, 2));
   const result = await applyPatchSpec({ root: fixtureRoot, specPath });
   const patched = await readFile(targetPath, 'utf8');
-  const init = await readSmaliMethod(fixtureRoot, baseutilRelativePath, 'Lo0oOoO/o000OO;', 'public static declared-synchronized OooO0o()Z');
-  const clinit = await readSmaliMethod(fixtureRoot, baseutilRelativePath, 'Lo0oOoO/o000OO;', 'static constructor <clinit>()V');
-  const statistics = await readSmaliMethod(fixtureRoot, baseutilRelativePath, 'Lo0oOoO/o000OO;', 'public static varargs OooOOO0([Ljava/lang/String;)V');
+  const init = await readSmaliMethod(fixtureRoot, baseutilRelativePath, 'LoO0000O/OooO00o;', 'public static declared-synchronized OooO0o()Z');
+  const clinit = await readSmaliMethod(fixtureRoot, baseutilRelativePath, 'LoO0000O/OooO00o;', 'static constructor <clinit>()V');
+  const statistics = await readSmaliMethod(fixtureRoot, baseutilRelativePath, 'LoO0000O/OooO00o;', 'public static varargs OooOOO0([Ljava/lang/String;)V');
   assert.equal(result.operations.length, 5);
   assert.match(clinit, /loadLibrary\(Ljava\/lang\/String;\)V/);
-  assert.match(clinit, /Lo00oOO\/o000oOoO;->OooO00o\(Landroid\/content\/Context;Ljava\/lang\/String;\)V/);
+  assert.match(clinit, /Lo0O0Oo0O\/OooO;->OooO00o\(Landroid\/content\/Context;Ljava\/lang\/String;\)V/);
   assert.doesNotMatch(clinit, /invoke-static \{v0\}, Lo00\/OooO00o;->OooO0OO\(Ljava\/lang\/String;\)V/);
   assert.match(init, /NativeHelper;->nativeSetToken/);
   assert.match(init, /Lcom\/zuoyebang\/baseutil\/NativeHelper;->nativeInitBaseUtil\(Landroid\/content\/Context;Ljava\/lang\/String;\)Ljava\/lang\/String;/);
   assert.match(init, /Lcom\/zuoyebang\/baseutil\/NativeHelper;->nativeSetToken/);
-  assert.match(init, /Lo000oo0O\/o0OoOo0;->OooOO0\(\)I/);
+  assert.match(init, /Lo00OoOo0\/OooOOOO;->OooOO0\(\)I/);
   assert.match(init, /Ljava\/lang\/String;->valueOf\(I\)Ljava\/lang\/String;/);
-  assert.match(init, /Lo0oOoO\/o000OO;->OooO0O0\(Ljava\/lang\/String;\)Ljava\/lang\/String;/);
-  const inputInit = await readSmaliMethod(root, baseutilRelativePath, 'Lo0oOoO/o000OO;', 'public static declared-synchronized OooO0o()Z');
+  assert.match(init, /LoO0000O\/OooO00o;->OooO0O0\(Ljava\/lang\/String;\)Ljava\/lang\/String;/);
+  const inputInit = await readSmaliMethod(root, baseutilRelativePath, 'LoO0000O/OooO00o;', 'public static declared-synchronized OooO0o()Z');
   const diagnosticCall = /->OooOOO0\(\[Ljava\/lang\/String;\)V/g;
   assert.equal((inputInit.match(diagnosticCall) ?? []).length - (init.match(diagnosticCall) ?? []).length, 3,
     'the calls handling CUID, signature details and native token status are removed');

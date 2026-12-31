@@ -17,12 +17,12 @@ const currentId = DEFAULT_APPLICATION_ID;
 const officialId = 'com.suda.yzune.wakeupschedule';
 
 const targets = [
-  'smali_classes6/com/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider.smali',
-  'smali_classes6/o0o00OOO/OooOo00.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/widgets/AppWidgetUtils.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/today_appwidget/TodayCourseAppWidget.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment$exportIcsLauncher$1$1$storageUri$1.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment$exportAsICal$1$uri$1.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider.smali',
+  'smali_classes5/o0oo0O0/o0OOO0o.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/widgets/AppWidgetUtils.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/today_appwidget/TodayCourseAppWidget.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment$exportIcsLauncher$1$1$storageUri$1.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment$exportAsICal$1$uri$1.smali',
 ];
 
 function attribute(text, name) {
@@ -115,8 +115,8 @@ test('Manifest package, authorities, and owned permissions change only by their 
 
   const oldAuthorities = [...originalManifest.matchAll(/android:authorities="([^"]+)"/g)].map((match) => match[1]);
   const newAuthorities = [...outputManifest.matchAll(/android:authorities="([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(oldAuthorities.length, 27);
-  assert.equal(newAuthorities.length, 27);
+  assert.equal(oldAuthorities.length, 26);
+  assert.equal(newAuthorities.length, 26);
   assert.deepEqual(newAuthorities, oldAuthorities.map((value) => value.replace(officialId, currentId)));
   assert.equal(newAuthorities.some((value) => value.startsWith(`${officialId}.`)), false);
 
@@ -147,7 +147,7 @@ test('version metadata and local Provider/widget URIs use the new identity witho
   const selfCheck = await readSmaliMethod(fixture.root, providerPath, 'Lcom/suda/yzune/wakeupschedule/scheduleprovider/ScheduleContentProvider;', 'public query(Landroid/net/Uri;[Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Ljava/lang/String;)Landroid/database/Cursor;');
   assert.match(selfCheck, /const-string p2, "io\.github\.wakeupnoads"/);
   const widget = targets[2];
-  const refresh = await readSmaliMethod(fixture.root, targets[1], 'Lo0o00OOO/OooOo00;', 'public final OooO00o(Landroid/content/Context;Z)V');
+  const refresh = await readSmaliMethod(fixture.root, targets[1], 'Lo0oo0O0/o0OOO0o;', 'public final OooO00o(Landroid/content/Context;Z)V');
   assert.match(refresh, /content:\/\/io\.github\.wakeupnoads\.provider\/refresh/);
   const configure = await readSmaliMethod(fixture.root, widget, 'Lcom/suda/yzune/wakeupschedule/widgets/AppWidgetUtils;', 'public final OooOOOo(Landroid/content/Context;Landroid/appwidget/AppWidgetManager;ILcom/suda/yzune/wakeupschedule/today_appwidget/TodayAppWidgetType;Z)V');
   assert.match(configure, /content:\/\/io\.github\.wakeupnoads\.provider\/show_table_id/);

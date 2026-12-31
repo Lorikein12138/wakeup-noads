@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class SlimNetworkPolicy {
     public static final String SCHOOL_LIST_CLASS = "Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/SchoolListBean$Input;";
     public static final String SCRIPT_PLUGIN_CLASS = "Lcom/suda/yzune/wakeupschedule/scheduleimport/data/dto/ScriptEnpluginBean$Input;";
-    public static final String RAW_BRIDGE_CLASS = "Lo0oOoo/o000O0o;";
+    public static final String RAW_BRIDGE_CLASS = "LoO0Ooooo/o0000O;";
     public static final String HTTP_CURRENCY_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/networking/data/dto/HttpCurrencyRequest$OooO00o;";
     public static final String DX_HTTP_WRAPPER_CLASS = "Lcom/suda/yzune/wakeupschedule/networking/data/dto/HybridHttpCurrencyRequest$OooO00o;";
     public static final String API_HOST = "api.wakeup.fun";
@@ -27,6 +27,9 @@ public final class SlimNetworkPolicy {
     public static final String SOURCE_SCHOOL_LIST = "school-list-teaching-route";
     static final String SOURCE_FILE_IMPORT = "file-import-selection";
     public static final String ANTISPAM_URL = "https://api.wakeup.fun/pluto/app/antispam";
+
+    private static final String PARSER_V2 = "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2";
+    private static final String PARSER_DX = "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1";
 
     private static final ReferenceQueue<Object> COLLECTED = new ReferenceQueue<Object>();
     private static final Map<IdentityWeakReference, License> DYNAMIC = new HashMap<IdentityWeakReference, License>();
@@ -179,20 +182,7 @@ public final class SlimNetworkPolicy {
         Object webView,
         String url
     ) {
-        purgeCollected();
-        if (input == null || owner == null || activity == null || webView == null || url == null) return false;
-        if (!RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
-        if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2".equals(owner.getClass().getName())) return false;
-        if (!isActiveParser(owner, activity)) return false;
-        try {
-            Field currentView = owner.getClass().getField("o00OOooO");
-            if (currentView.get(owner) != webView || !url.equals(input.toString())) return false;
-            WeakReference<Object> boundView = CURRENT_WEBVIEWS.get(new IdentityWeakReference(owner, null));
-            if (boundView == null || boundView.get() != webView || REVOKED_OWNERS.containsKey(new IdentityWeakReference(owner, null))) return false;
-            return registerBoundDynamic(input, owner, webView, url, SOURCE_V2, true, true, false);
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            return false;
-        }
+        return webView != null && registerParserBridge(input, owner, activity, webView, url, SOURCE_V2);
     }
 
     /** Production DX bridge adapter preserves the existing iframe callback gate, then checks the real route owner. */
@@ -203,20 +193,7 @@ public final class SlimNetworkPolicy {
         Object webView,
         String url
     ) {
-        purgeCollected();
-        if (input == null || owner == null || activity == null || webView == null || url == null) return false;
-        if (!RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
-        if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName())) return false;
-        if (!isActiveParser(owner, activity)) return false;
-        try {
-            Field currentView = owner.getClass().getField("o00OOooO");
-            if (currentView.get(owner) != webView || !url.equals(input.toString())) return false;
-            WeakReference<Object> boundView = CURRENT_WEBVIEWS.get(new IdentityWeakReference(owner, null));
-            if (boundView == null || boundView.get() != webView || REVOKED_OWNERS.containsKey(new IdentityWeakReference(owner, null))) return false;
-            return registerBoundDynamic(input, owner, webView, url, SOURCE_DX, true, true, false);
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            return false;
-        }
+        return webView != null && registerParserBridge(input, owner, activity, webView, url, SOURCE_DX);
     }
 
     /** The DX WebAction validates its iframe callback before entry; this overload snapshots the owner's current view. */
@@ -226,19 +203,21 @@ public final class SlimNetworkPolicy {
         Object activity,
         String url
     ) {
+        return registerParserBridge(input, owner, activity, null, url, SOURCE_DX);
+    }
+
+    private static boolean registerParserBridge(Object input, Object owner, Object activity, Object webView,
+                                                String url, String source) {
         purgeCollected();
-        if (input == null || owner == null || activity == null || url == null
-            || !RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
-        if (!"com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1".equals(owner.getClass().getName())
-            || !isActiveParser(owner, activity) || !url.equals(input.toString())) return false;
+        if (owner == null || activity == null || url == null || !RAW_BRIDGE_CLASS.equals(descriptorOf(input))) return false;
+        if (!matchesParser(owner, source) || !isActiveParser(owner, activity)) return false;
+        if (REVOKED_OWNERS.containsKey(new IdentityWeakReference(owner, null))) return false;
+        Object currentView = reflectedCurrentWebView(owner);
+        if (currentView == null || (webView != null && currentView != webView)) return false;
         try {
-            Field currentView = owner.getClass().getField("o00OOooO");
-            Object webView = currentView.get(owner);
-            WeakReference<Object> boundView = CURRENT_WEBVIEWS.get(new IdentityWeakReference(owner, null));
-            if (webView == null || boundView == null || boundView.get() != webView
-                || REVOKED_OWNERS.containsKey(new IdentityWeakReference(owner, null))) return false;
-            return registerBoundDynamic(input, owner, webView, url, SOURCE_DX, true, true, false);
-        } catch (ReflectiveOperationException | RuntimeException exception) {
+            if (!url.equals(input.toString())) return false;
+            return registerBoundDynamic(input, owner, currentView, url, source, true, true, false);
+        } catch (RuntimeException exception) {
             return false;
         }
     }
@@ -255,21 +234,12 @@ public final class SlimNetworkPolicy {
             return registerKnownStaticInput(input, owner, source, true);
         }
         if (!SCRIPT_PLUGIN_CLASS.equals(descriptor)) return null;
-        String requiredOwner;
-        if (SOURCE_V2.equals(source)) {
-            requiredOwner = "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv2.ScheduleImportFragmentV2";
-        } else if (SOURCE_DX.equals(source)) {
-            requiredOwner = "com.suda.yzune.wakeupschedule.scheduleimport.pages.parserv1.ScheduleImportFragmentV1";
-        } else {
-            return null;
-        }
-        if (!requiredOwner.equals(owner.getClass().getName())) return null;
+        if (!matchesParser(owner, source)) return null;
         Object activity;
         Object webView;
         try {
             activity = owner.getClass().getMethod("getActivity").invoke(owner);
-            Field currentView = owner.getClass().getField("o00OOooO");
-            webView = currentView.get(owner);
+            webView = reflectedCurrentWebView(owner);
             if (webView == null || !isActiveParser(owner, activity)) return null;
         } catch (ReflectiveOperationException | RuntimeException exception) {
             return null;
@@ -293,10 +263,16 @@ public final class SlimNetworkPolicy {
     private static Object reflectedCurrentWebView(Object owner) {
         if (owner == null) return null;
         try {
-            return owner.getClass().getField("o00OOooO").get(owner);
+            return owner.getClass().getField("o00OoO00").get(owner);
         } catch (ReflectiveOperationException | RuntimeException exception) {
             return null;
         }
+    }
+
+    private static boolean matchesParser(Object owner, String source) {
+        String parser = owner.getClass().getName();
+        return (SOURCE_V2.equals(source) && PARSER_V2.equals(parser))
+            || (SOURCE_DX.equals(source) && PARSER_DX.equals(parser));
     }
 
     private static boolean isActiveParser(Object owner, Object activity) {

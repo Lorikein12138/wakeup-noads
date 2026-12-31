@@ -2899,8 +2899,8 @@ public final class CrashLogTest {
             awaitCondition("the Activity-owned SAF output closes", new Condition() {
                 @Override public boolean ready() { return calls.output.closed; }
             });
-            check(calls.openCalls == 1 && calls.output.allWritesSafe("saf-secret", "student=827361", "content://private", "path-secret")
-                && ui.toasts.contains("导出成功"),
+            awaitCondition(ui, "导出成功");
+            check(calls.openCalls == 1 && calls.output.allWritesSafe("saf-secret", "student=827361", "content://private", "path-secret"),
                 "the Activity-owned Controller writes only sanitized snapshot bytes and reports fixed success");
             LogPage.onActivityResult(activity, 0x6c67, LogPage.RESULT_OK, result);
             LogPage.onActivityResult(new FakePageFragment(activity), 0x6c67, LogPage.RESULT_OK, result);
@@ -4059,8 +4059,8 @@ public final class CrashLogTest {
         public File getExternalFilesDir(String type) { return externalFiles; }
         public File getCacheDir() { return cache; }
         public String getPackageName() { return "io.github.wakeupnoads"; }
-        public FakeView o0ooOO0() { return coordinator; }
-        public FakeView o00oO0o() { return recycler; }
+        public FakeView o00000O0() { return coordinator; }
+        public FakeView o000000o() { return recycler; }
         public FakeView Oooooo0() {
             factoryCalls++;
             FakeView made = new FakeView("com.google.android.material.appbar.AppBarLayout");
@@ -4232,12 +4232,12 @@ public final class CrashLogTest {
             if ("drawable".equals(type)) {
                 calls.drawables.add(resourcePackage + ":" + name);
                 if (!"io.github.wakeupnoads".equals(resourcePackage)) return 0;
-                if ("gt".equals(name)) return 101;
+                if ("gu".equals(name)) return 101;
                 if ("av".equals(name)) return 102;
-                if ("g2".equals(name)) return 103;
-                if ("fs".equals(name)) return 104;
-                if ("iq".equals(name)) return 105;
-                if ("gm".equals(name)) return 106;
+                if ("g3".equals(name)) return 103;
+                if ("fw".equals(name)) return 104;
+                if ("ir".equals(name)) return 105;
+                if ("gn".equals(name)) return 106;
                 return 0;
             }
             if (!"attr".equals(type)) return 0;
@@ -4341,12 +4341,12 @@ public final class CrashLogTest {
                 if ("getPackageName".equals(method)) return activity.getPackageName();
                 if ("getResources".equals(method)) return new FakeResources(this);
                 if ("getTheme".equals(method)) return new FakeTheme(this, activity.themeId);
-                if ("o0ooOO0".equals(method)) {
+                if ("o00000O0".equals(method)) {
                     openCount++;
                     if (failOpen) throw new IOException("open /private/view-path-secret");
-                    return activity.o0ooOO0();
+                    return activity.o00000O0();
                 }
-                if ("o00oO0o".equals(method)) return activity.o00oO0o();
+                if ("o000000o".equals(method)) return activity.o000000o();
                 if ("Oooooo0".equals(method)) return activity.Oooooo0();
                 if ("setSupportActionBar".equals(method)) { activity.setSupportActionBar(args[0]); return null; }
                 if ("finish".equals(method)) { activity.finish(); return null; }

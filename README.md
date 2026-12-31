@@ -44,7 +44,7 @@ wakeup-noads 由社区独立维护，基于官方 WakeUp 课程表 APK 制作。
 在下载目录打开 PowerShell，按实际文件名替换示例中的 APK 名称。
 
 ```powershell
-Get-FileHash -LiteralPath '.\wakeup-noads-v6.9.0-r1.apk' -Algorithm SHA256
+Get-FileHash -LiteralPath '.\wakeup-noads-v7.0.0-r1.apk' -Algorithm SHA256
 ```
 
 将输出中的 `Hash` 与发布页的 APK 校验值比较。签名证书的 SHA-256 是另一项值。
@@ -86,7 +86,7 @@ wakeup-noads/
 
 | 输入文件 | 项目内路径 | 准备方式 |
 |---|---|---|
-| 官方 WakeUp 课程表 6.9.2 APK | `baseline/wakeup-v6.9.2.apk` | 自行准备 |
+| 官方 WakeUp 课程表 7.0.0 APK | `baseline/wakeup-v7.0.0.apk` | 自行准备 |
 | Apktool 3.0.3 | `tools/apktool-3.0.3/apktool_3.0.3.jar` | 自行准备 |
 | Apktool 框架文件 | `tools/_cache/apktool/1.apk` | 首次解包生成 |
 
@@ -95,7 +95,7 @@ wakeup-noads/
 ```powershell
 $JavaHome = 'D:\Java\jdk-25'
 $NodePath = 'D:\NodeJS\node.exe'
-& "$JavaHome\bin\java.exe" -jar tools/apktool-3.0.3/apktool_3.0.3.jar d -p tools/_cache/apktool -o tools/_cache/slim-v1-decoded baseline/wakeup-v6.9.2.apk
+& "$JavaHome\bin\java.exe" -jar tools/apktool-3.0.3/apktool_3.0.3.jar d -p tools/_cache/apktool -o tools/_cache/slim-v1-decoded baseline/wakeup-v7.0.0.apk
 ```
 
 首次构建时，脚本会从 Google 下载 Android Build Tools 35.0.0 到 `tools/`。构建脚本按 `patches/slim-v1/toolchain-lock.json` 校验输入文件与下载包的 SHA-256，校验失败时停止。

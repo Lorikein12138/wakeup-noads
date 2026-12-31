@@ -9,16 +9,16 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 const root = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const cache = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const relativePaths = [
-  'res/layout/fv.xml',
+  'res/layout/fs.xml',
   'AndroidManifest.xml',
-  'smali_classes6/com/suda/yzune/wakeupschedule/utils/oo000o.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/schoollist/ScheduleImportSchoolListActivity.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/components/ScheduleImportViewModel.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/excel/ScheduleImportExcelFragment$importLauncher$1$1.smali',
-  'res/layout/hk.xml',
-  'smali_classes6/o0Oooo0.2/oo0o0Oo.smali',
-  'smali_classes6/o0Oooo0.2/oo0o0Oo$OooO00o.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/utils/oo000o.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/pages/schoollist/ScheduleImportSchoolListActivity.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/components/ScheduleImportViewModel.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/pages/excel/ScheduleImportExcelFragment$importLauncher$1$1.smali',
+  'res/layout/hb.xml',
+  'smali_classes4/o0oOoO.7/o00.smali',
+  'smali_classes4/o0oOoO.7/o00$OooO00o.smali',
 ];
 const hash = (value) => createHash('sha256').update(value.replace(/\r\n/g, '\n')).digest('hex').toUpperCase();
 
@@ -84,7 +84,7 @@ test('E19 help stays local and search misses no longer offer adaptation', async 
     fixtureRoot,
     relativePaths[3],
     'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/schoollist/ScheduleImportSchoolListActivity;',
-    'public final o000Oo0(Ljava/lang/String;)V',
+    'public final o000OOoO(Ljava/lang/String;)V',
   );
   assert.match(school, /\\u6ca1\\u6709\\u627e\\u5230\\u4f60\\u7684\\u5b66\\u6821\\u54e6/);
   assert.match(school, /Snackbar;->o000oOoO\(\)V/);
@@ -101,8 +101,8 @@ test('E08 bypasses both import-feedback branches, keeps local CSV, and has no re
   for (const descriptor of [successDescriptor, guideDescriptor]) {
     const baseline = await readSmaliMethod(root, relativePaths[4], fragment, descriptor);
     const patched = await readSmaliMethod(fixtureRoot, relativePaths[4], fragment, descriptor);
-    assert.match(baseline, /Lo0OOo0Oo\/o0O0O00;->OooOO0o\(\)Z/);
-    assert.doesNotMatch(patched, /Lo0OOo0Oo\/o0O0O00;->OooOO0o\(\)Z/);
+    assert.match(baseline, /Lo0Ooo0o0\/o00O0000;->OooOOO0\(\)Z/);
+    assert.doesNotMatch(patched, /Lo0Ooo0o0\/o00O0000;->OooOOO0\(\)Z/);
     assert.match(patched, /goto :cond_1[\s\S]+\n    :cond_1\n/);
   }
   const success = await readSmaliMethod(fixtureRoot, relativePaths[4], fragment, successDescriptor);
@@ -110,7 +110,7 @@ test('E08 bypasses both import-feedback branches, keeps local CSV, and has no re
   const guide = await readSmaliMethod(fixtureRoot, relativePaths[4], fragment, guideDescriptor);
   assert.match(guide, /const\/4 v0, 0x0[\s\S]*\n    :cond_1\n[\s\S]*?return v0/);
 
-  const importRoot = path.join(root, 'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport');
+  const importRoot = path.join(root, 'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport');
   for (const entry of await readdir(importRoot, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.smali')) continue;
     assert.doesNotMatch(entry.name, /HtmlImportFragment|LoginWebFragment|submitExport/);
@@ -118,7 +118,7 @@ test('E08 bypasses both import-feedback branches, keeps local CSV, and has no re
     assert.doesNotMatch(text, /\/aiparse\/submit|->submitExport\(/, entry.name);
   }
   const csv = await readFile(path.join(fixtureRoot, relativePaths[6]), 'utf8');
-  assert.match(csv, /ScheduleImportViewModel;->OooOooo\(Landroid\/net\/Uri;/);
+  assert.match(csv, /ScheduleImportViewModel;->Oooo0OO\(Landroid\/net\/Uri;/);
   assert.equal(csv, await readFile(path.join(root, relativePaths[6]), 'utf8'));
   const viewModel = await readFile(path.join(fixtureRoot, relativePaths[5]), 'utf8');
   assert.equal(viewModel, await readFile(path.join(root, relativePaths[5]), 'utf8'));
@@ -135,7 +135,7 @@ test('E30 displays the local privacy text plainly and removes every legacy visit
   assert.doesNotMatch(visitor, /android:layout_marginTop=/, 'the hidden view does not leave vertical spacing');
 
   const privacyPath = relativePaths[8];
-  const privacyClass = 'Lo0Oooo0/oo0o0Oo;';
+  const privacyClass = 'Lo0oOoO/o00;';
   const listenerSetup = await readSmaliMethod(fixtureRoot, privacyPath, privacyClass, 'public final OooOO0()V');
   assert.equal(listenerSetup.split('setOnClickListener(').length - 1, 4, 'the four consent and settings listeners remain');
   assert.doesNotMatch(listenerSetup, /->o00OoOoO:Landroid\/widget\/TextView;/, 'the hidden visitor view receives no listener');
@@ -154,7 +154,7 @@ test('E30 displays the local privacy text plainly and removes every legacy visit
   const legacySpanClick = await readSmaliMethod(
     fixtureRoot,
     relativePaths[9],
-    'Lo0Oooo0/oo0o0Oo$OooO00o;',
+    'Lo0oOoO/o00$OooO00o;',
     'public onClick(Landroid/view/View;)V',
   );
   assert.match(legacySpanClick, /return-void/);
@@ -164,9 +164,9 @@ test('E30 displays the local privacy text plainly and removes every legacy visit
   const baselineAgreementAndDenial = await readSmaliMethod(root, privacyPath, privacyClass, 'public onClick(Landroid/view/View;)V');
   assert.equal(agreementAndDenial, baselineAgreementAndDenial, 'agreement/denial state transitions, persistence, and callbacks remain byte-for-byte unchanged');
   for (const preserved of [
-    'o000O0O0;->OooO0o(Landroid/content/Context;Z)V',
-    'oo0o0Oo;->OooO0oO()V',
-    'oo0o0Oo$OooO0O0;->OooO0O0()V',
-    'oo0o0Oo$OooO0O0;->OooO0OO(ZZ)V',
+    'Lo0oOoO0o/o0000OO0;->OooO0o(Landroid/content/Context;Z)V',
+    'Lo0oOoO/o00;->OooO0oO()V',
+    'Lo0oOoO/o00$OooO0O0;->OooO00o()V',
+    'Lo0oOoO/o00$OooO0O0;->OooO0OO(ZZ)V',
   ]) assert.ok(agreementAndDenial.includes(preserved), `preserved privacy transition: ${preserved}`);
 });

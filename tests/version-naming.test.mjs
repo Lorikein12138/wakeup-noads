@@ -211,6 +211,22 @@ test('6.9.2 is a confirmed baseline for release names, metadata, and the CLI', (
   assert.deepEqual(JSON.parse(cli.stdout), { releaseName: 'wakeup-noads-v6.9.2-r1' });
 });
 
+test('7.0.0 is a confirmed baseline for release names, metadata, and the CLI', () => {
+  const digest700 = '5017C344177AC5DAB3B99A52EB57F0200691F10DB4AAB8DA78F956DA225B5C93';
+  assert.equal(releaseNameFor('7.0.0', 1), 'wakeup-noads-v7.0.0-r1');
+  assert.equal(releaseNameFor('7.0.0', 2), 'wakeup-noads-v7.0.0-r2');
+  const metadata = createReleaseMetadata({ baselineSha256: digest700, baselineVersion: '7.0.0', revision: 1, versionCode: 590 });
+  assert.equal(metadata.releaseName, 'wakeup-noads-v7.0.0-r1');
+  assert.equal(metadata.versionCode, 590);
+  assert.equal(metadata.baselineSha256, digest700);
+  assert.equal(assertReleaseMetadataMatches({ packageName: 'io.github.wakeupnoads', versionCode: 590, versionName: metadata.versionName }, {
+    ...metadata, packageName: 'io.github.wakeupnoads', releaseName: metadata.releaseName,
+  }), true);
+  const cli = spawnSync(process.execPath, ['scripts/version.mjs', '7.0.0', '1'], { encoding: 'utf8' });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), { releaseName: 'wakeup-noads-v7.0.0-r1' });
+});
+
 test('unknown official baselines still require explicit confirmation', () => {
   for (const version of ['6.5.3', '6.5.5', '6.6.1', '6.7.5', '6.8.1', 'wakeup-noads-v6.5.4']) {
     assert.throws(() => releaseNameFor(version, 1), /official dotted numeric version|confirmation/);

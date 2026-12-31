@@ -7,10 +7,10 @@ import { readSmaliClass, readSmaliMethod } from './smali-helpers.mjs';
 
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
-const schedulePath = 'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity.smali';
-const settingsPath = 'smali_classes6/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali';
-const startupCoroutinePath = 'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$onCreate$8.smali';
-const syncPath = 'smali_classes6/com/suda/yzune/wakeupschedule/schedule/ScheduleSyncManager.smali';
+const schedulePath = 'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity.smali';
+const settingsPath = 'smali_classes5/com/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity.smali';
+const startupCoroutinePath = 'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$onCreate$8.smali';
+const syncPath = 'smali_classes5/com/suda/yzune/wakeupschedule/schedule/ScheduleSyncManager.smali';
 const syncClass = 'Lcom/suda/yzune/wakeupschedule/schedule/ScheduleSyncManager;';
 const scheduleClass = 'Lcom/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity;';
 const settingsClass = 'Lcom/suda/yzune/wakeupschedule/settings/pages/main/SettingsMainActivity;';
@@ -35,10 +35,10 @@ async function patchedFixture(t) {
 
 test('T11 delayed startup retains local status refresh and UA while removing remote tasks', async (t) => {
   const root = await patchedFixture(t);
-  const graph = await readSmaliMethod(root, schedulePath, scheduleClass, 'public final o000000O()V');
+  const graph = await readSmaliMethod(root, schedulePath, scheduleClass, 'public final o0000oo()V');
   const activity = await readSmaliClass(root, schedulePath, scheduleClass);
-  const managerFields = [...activity.matchAll(/^\.field\s+[^\r\n]*\s(\w+):Lo0O0OoO0\/OooOo00;$/gm)];
-  const managerReads = [...graph.matchAll(/^\s*iget-object[^\r\n]*ScheduleActivity;->(\w+):Lo0O0OoO0\/OooOo00;$/gm)];
+  const managerFields = [...activity.matchAll(/^\.field\s+[^\r\n]*\s(\w+):Lo0OOOoO\/o00000O;$/gm)];
+  const managerReads = [...graph.matchAll(/^\s*iget-object[^\r\n]*ScheduleActivity;->(\w+):Lo0OOOoO\/o00000O;$/gm)];
   assert.equal(managerFields.length, 1, 'the activity declares one task manager field');
   assert.equal(managerReads.length, 2, 'the startup graph reads the manager for registration and launch');
   for (const [, field] of managerReads) {
@@ -53,14 +53,14 @@ test('T11 delayed startup retains local status refresh and UA while removing rem
 
   const scheduleStateTask = await readSmaliMethod(
     baseline,
-    'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$OooO0OO.smali',
+    'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$OooO0OO.smali',
     'Lcom/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$OooO0OO;',
     'public run()V',
   );
-  assert.match(scheduleStateTask, /ScheduleActivity;->oo0o0Oo\(Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/ScheduleActivity;Z\)V/, 'the local synchronized-calendar status refresh remains');
+  assert.match(scheduleStateTask, /ScheduleActivity;->o00000oO\(Lcom\/suda\/yzune\/wakeupschedule\/tab\/pages\/main\/ScheduleActivity;Z\)V/, 'the local synchronized-calendar status refresh remains');
   const userAgentTask = await readSmaliMethod(
     baseline,
-    'smali_classes6/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$OooO0o.smali',
+    'smali_classes5/com/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$OooO0o.smali',
     'Lcom/suda/yzune/wakeupschedule/tab/pages/main/ScheduleActivity$OooO0o;',
     'public run()V',
   );
@@ -74,19 +74,19 @@ test('T11 account sync, server update, login prefetch, and VIP intent cannot rea
     [syncPath, syncClass, 'public final OooO(Z)V', /EncryptNet|GetScheduleList/],
     [syncPath, syncClass, 'public final OooOOO0(Z)V', /synchronizeSchedule|Coroutine/],
     [syncPath, syncClass, 'public final OooOO0o(I)V', /EncryptNet|Coroutine/],
-    [schedulePath, scheduleClass, 'public final o0000O00()V', /preOptimizeLogin|Coroutine/],
-    [schedulePath, scheduleClass, 'public final o00000OO(Landroid/content/Intent;)V', /EXTRA_OPEN_VIP_CASHIER|VipExclusiveActivity/],
+    [schedulePath, scheduleClass, 'public final o0000OoO()V', /preOptimizeLogin|Coroutine/],
+    [schedulePath, scheduleClass, 'public final o0000O(Landroid/content/Intent;)V', /EXTRA_OPEN_VIP_CASHIER|VipExclusiveActivity/],
   ]) {
     const method = await readSmaliMethod(root, file, owner, descriptor);
     assert.doesNotMatch(method, forbidden, descriptor);
     assert.match(method, /return-void/);
   }
 
-  const localStatus = await readSmaliMethod(root, schedulePath, scheduleClass, 'public final o0000O(Z)V');
-  assert.match(localStatus, /getViewModelScope[\s\S]*?ScheduleActivity\$synchronizeCalendars\$1;-><init>\(ZZ/);
+  const localStatus = await readSmaliMethod(root, schedulePath, scheduleClass, 'public final o0000oOO(Z)V');
+  assert.match(localStatus, /Landroidx\/lifecycle\/o000O00O;->OooO00o[\s\S]*?ScheduleActivity\$synchronizeCalendars\$1;-><init>\(ZZ/);
   const onCreate = await readSmaliMethod(root, schedulePath, scheduleClass, 'public onCreate(Landroid/os/Bundle;)V');
-  assert.match(onCreate, /ScheduleActivity;->o000000O\(\)V/, 'the local delayed task manager still starts');
-  assert.doesNotMatch(onCreate, /GetScheduleListBean|o0000O00\(\)V|reportWebViewFeatureSupport|ScheduleActivity\$(?:OooO00o|OooO0O0|OooO|OooOO0|OooOO0O);/);
+  assert.match(onCreate, /ScheduleActivity;->o0000oo\(\)V/, 'the local delayed task manager still starts');
+  assert.doesNotMatch(onCreate, /GetScheduleListBean|o0000OoO\(\)V|reportWebViewFeatureSupport|ScheduleActivity\$(?:OooO00o|OooO0O0|OooO|OooOO0|OooOO0O);/);
   assert.doesNotMatch(onCreate, /HolidayAdjustActivity/);
 
   const localInitialization = await readSmaliMethod(
@@ -97,18 +97,18 @@ test('T11 account sync, server update, login prefetch, and VIP intent cannot rea
   );
   assert.match(onCreate, /ScheduleActivity\$onCreate\$8;-><init>/);
   assert.match(localInitialization, /Context;->getApplicationContext\(\)/);
-  assert.match(localInitialization, /AppDatabase;->OooOo\(\)Lcom\/suda\/yzune\/wakeupschedule\/persistence\/data\/dao\/TimeTableDao;/);
-  assert.match(localInitialization, /TimeTableDao;->OooO0oo\(LoO000OoO\/OooO;\)Ljava\/lang\/Object;/);
+  assert.match(localInitialization, /AppDatabase;->o0ooOOo\(\)Lcom\/suda\/yzune\/wakeupschedule\/persistence\/data\/dao\/TimeTableDao;/);
+  assert.match(localInitialization, /TimeTableDao;->OooOO0\(LoO00ooO0\/o0000Ooo;\)Ljava\/lang\/Object;/);
 });
 
 test('T11 ignores legacy s_update=true and preserves local setting behavior', async (t) => {
   const root = await patchedFixture(t);
-  const settingsList = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o00000oO(Ljava/util/List;)V');
+  const settingsList = await readSmaliMethod(root, settingsPath, settingsClass, 'private final o0000OOo(Ljava/util/List;)V');
   const updateToggle = await readSmaliMethod(
     root,
     settingsPath,
     settingsClass,
-    'public final o0000(Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooOO0;Z)V',
+    'public final o0000Oo(Lcom/suda/yzune/wakeupschedule/components/settingitem/items/OooOO0;Z)V',
   );
   const legacyPreferences = { s_update: true };
   assert.equal(legacyPreferences.s_update, true, 'the fixture models a previously persisted enabled value');
