@@ -1360,8 +1360,8 @@ public final class LogPage {
 
         static NativePage openPage(Object activity, ThemeColors colors, Runnable toolbarBack, Runnable refresh,
                                    Runnable exportAll, Runnable select, Runnable delete, AndroidUiCalls ui) throws Exception {
-            Object coordinator = invoke(ui, activity, "o0ooOO0");
-            Object recycler = invoke(ui, activity, "o00oO0o");
+            Object coordinator = invoke(ui, activity, "o00000O0");
+            Object recycler = invoke(ui, activity, "o000000o");
             if (coordinator == null || recycler == null || !ui.isInstance(recycler, RECYCLER)
                 || invoke(ui, recycler, "getParent") != coordinator) throw new IOException("原生页面容器不可用");
 
@@ -1380,10 +1380,7 @@ public final class LogPage {
 
             Object params = invoke(ui, recycler, "getLayoutParams");
             String coordinatorParams = "androidx.coordinatorlayout.widget.CoordinatorLayout$LayoutParams";
-            String coordinatorBehavior = "androidx.coordinatorlayout.widget.CoordinatorLayout$Behavior";
             if (params == null || !ui.isInstance(params, coordinatorParams)) throw new IOException("原生页面布局不可用");
-            Object behavior = invoke(ui, params, "getBehavior");
-            if (behavior != null) invoke(ui, params, "setBehavior", new String[] { coordinatorBehavior }, new Object[] { behavior });
 
             // ScrollingViewBehavior adds the collapsible height to its child's viewport.
             // Pin this Activity's toolbar so the batch actions fit even when the list is short.
@@ -1419,7 +1416,7 @@ public final class LogPage {
             invoke(ui, coordinator, "addView", new String[] { VIEW, VIEW_PARAMS }, new Object[] { root, params });
             invoke(ui, toolbar, "setTitle", new String[] { "java.lang.CharSequence" }, new Object[] { "本地日志" });
             setNavigationClick(ui, toolbar, toolbarBack);
-            Object refreshButton = iconButton(activity, "gt", "刷新", colors.onSurface,
+            Object refreshButton = iconButton(activity, "gu", "刷新", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, refreshButton, refresh);
             int iconSize = dp(activity, 48, ui);
@@ -1427,7 +1424,7 @@ public final class LogPage {
                 new String[] { "int", "int", "int" }, new Object[] { iconSize, iconSize, GRAVITY_END_VERTICAL });
             add(ui, toolbar, refreshButton, toolbarParams);
             // End-gravity Toolbar children stack leftwards in add order.
-            Object exportAllButton = iconButton(activity, "g2", "全部导出", colors.onSurface,
+            Object exportAllButton = iconButton(activity, "g3", "全部导出", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportAllButton, exportAll);
             add(ui, toolbar, exportAllButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
@@ -1439,7 +1436,7 @@ public final class LogPage {
             setClick(ui, selectButton, select);
             add(ui, toolbar, selectButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
                 new String[] { "int", "int", "int" }, new Object[] { -2, iconSize, GRAVITY_END_VERTICAL }));
-            Object deleteButton = iconButton(activity, "gm", "删除", colors.onSurface,
+            Object deleteButton = iconButton(activity, "gn", "删除", colors.onSurface,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, deleteButton, delete);
             add(ui, toolbar, deleteButton, ui.construct("androidx.appcompat.widget.Toolbar$LayoutParams",
@@ -1573,7 +1570,7 @@ public final class LogPage {
             Object copyButton = iconButton(context, "av", "复制", colors.secondary,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, copyButton, new Runnable() { @Override public void run() { if (controller != null) controller.copy(entry); } });
-            Object exportButton = iconButton(context, "g2", "导出", colors.secondary,
+            Object exportButton = iconButton(context, "g3", "导出", colors.secondary,
                 "selectableItemBackgroundBorderless", ui);
             setClick(ui, exportButton, new Runnable() {
                 @Override public void run() { if (controller != null) controller.export(entry, cacheDirectory); }
@@ -1665,7 +1662,7 @@ public final class LogPage {
             Object line = linear(context, 0, ui);
             invoke(ui, line, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER_VERTICAL });
             padding(ui, line, dp(context, 8, ui), dp(context, 8, ui), dp(context, 8, ui), dp(context, 8, ui));
-            Object icon = image(context, "iq", ui);
+            Object icon = image(context, "ir", ui);
             invoke(ui, icon, "setColorFilter", new String[] { "int" }, new Object[] { color });
             int iconSize = dp(context, 20, ui);
             add(ui, line, icon, linearParams(ui, iconSize, iconSize, 0));
@@ -1684,7 +1681,7 @@ public final class LogPage {
             Object box = linear(context, 1, ui);
             invoke(ui, box, "setGravity", new String[] { "int" }, new Object[] { GRAVITY_CENTER });
             padding(ui, box, 0, dp(context, 48, ui), 0, dp(context, 48, ui));
-            Object icon = image(context, "fs", ui);
+            Object icon = image(context, "fw", ui);
             invoke(ui, icon, "setImageTintList", new String[] { COLOR_STATE_LIST }, new Object[] { colors.secondary });
             int iconSize = dp(context, 48, ui);
             add(ui, box, icon, linearParams(ui, iconSize, iconSize, 0));
@@ -1952,18 +1949,42 @@ public final class LogPage {
     }
 
     private static final class ReflectiveAndroidUiCalls implements AndroidUiCalls {
+        // 7.0.0 的 AndroidX 由宿主混淆。页面控制器和测试替身只使用公开 API 名称。
+        private static String officialClass(String name) {
+            switch (name) {
+                case "androidx.coordinatorlayout.widget.CoordinatorLayout$LayoutParams":
+                    return "androidx.coordinatorlayout.widget.CoordinatorLayout$OooO";
+                case "androidx.appcompat.app.AlertDialog$Builder":
+                    return "androidx.appcompat.app.AlertDialog$OooO00o";
+                default:
+                    return name;
+            }
+        }
+
+        private static String officialMethod(Object receiver, String name) {
+            if (!receiver.getClass().getName().equals("androidx.appcompat.app.AlertDialog$OooO00o")) return name;
+            switch (name) {
+                case "setTitle": return "OooOOOo";
+                case "setMessage": return "OooO0oo";
+                case "setNegativeButton": return "OooOO0";
+                case "setPositiveButton": return "OooOOO0";
+                case "show": return "OooOOoo";
+                default: return name;
+            }
+        }
+
         @Override public Object invoke(Object receiver, String method, String[] parameterTypes, Object[] arguments) throws Exception {
             Class<?>[] types = new Class<?>[parameterTypes.length];
             for (int index = 0; index < parameterTypes.length; index++) types[index] = classForName(parameterTypes[index]);
-            return receiver.getClass().getMethod(method, types).invoke(receiver, arguments);
+            return receiver.getClass().getMethod(officialMethod(receiver, method), types).invoke(receiver, arguments);
         }
         @Override public Object construct(String className, String[] parameterTypes, Object[] arguments) throws Exception {
             Class<?>[] types = new Class<?>[parameterTypes.length];
             for (int index = 0; index < parameterTypes.length; index++) types[index] = classForName(parameterTypes[index]);
-            return Class.forName(className).getConstructor(types).newInstance(arguments);
+            return Class.forName(officialClass(className)).getConstructor(types).newInstance(arguments);
         }
         @Override public boolean isInstance(Object value, String className) throws Exception {
-            return value != null && Class.forName(className).isInstance(value);
+            return value != null && Class.forName(officialClass(className)).isInstance(value);
         }
         @Override public Object staticField(String className, String name) throws Exception {
             return Class.forName(className).getField(name).get(null);
@@ -2014,16 +2035,16 @@ public final class LogPage {
                 .invoke(value.dispatcher, value.callback);
         }
         @Override public PageInsets readInsets(Object insets) throws Exception {
-            Class<?> type = Class.forName("androidx.core.view.WindowInsetsCompat$Type");
-            int barsType = ((Number) type.getMethod("systemBars").invoke(null)).intValue();
-            int imeType = ((Number) type.getMethod("ime").invoke(null)).intValue();
-            Object bars = insets.getClass().getMethod("getInsets", int.class).invoke(insets, barsType);
-            Object ime = insets.getClass().getMethod("getInsets", int.class).invoke(insets, imeType);
-            int left = ((Number) bars.getClass().getField("left").get(bars)).intValue();
-            int top = ((Number) bars.getClass().getField("top").get(bars)).intValue();
-            int right = ((Number) bars.getClass().getField("right").get(bars)).intValue();
-            int systemBottom = ((Number) bars.getClass().getField("bottom").get(bars)).intValue();
-            int imeBottom = ((Number) ime.getClass().getField("bottom").get(ime)).intValue();
+            Class<?> type = Class.forName("androidx.core.view.o00OO00O$Oooo0");
+            int barsType = ((Number) type.getMethod("OooO").invoke(null)).intValue();
+            int imeType = ((Number) type.getMethod("OooO0Oo").invoke(null)).intValue();
+            Object bars = insets.getClass().getMethod("OooO0o", int.class).invoke(insets, barsType);
+            Object ime = insets.getClass().getMethod("OooO0o", int.class).invoke(insets, imeType);
+            int left = ((Number) bars.getClass().getField("OooO00o").get(bars)).intValue();
+            int top = ((Number) bars.getClass().getField("OooO0O0").get(bars)).intValue();
+            int right = ((Number) bars.getClass().getField("OooO0OO").get(bars)).intValue();
+            int systemBottom = ((Number) bars.getClass().getField("OooO0Oo").get(bars)).intValue();
+            int imeBottom = ((Number) ime.getClass().getField("OooO0Oo").get(ime)).intValue();
             return new PageInsets(left, top, right, systemBottom, imeBottom);
         }
         @Override public int[] padding(Object view) throws Exception {

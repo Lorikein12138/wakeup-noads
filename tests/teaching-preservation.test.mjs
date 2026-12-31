@@ -390,15 +390,15 @@ test('dependency ledger points at real full descriptors and enumerates school ca
 test('candidate keeps every school implementation, Cookie/session and public parameter method intact', async () => {
   assert.ok(candidateRoot, 'pass -DecodedRoot with the fresh built candidate for the preservation suite');
   const dependency = JSON.parse(await readFile(dependencyPath, 'utf8'));
-  const encryptNetPath = 'smali_classes6/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali';
+  const encryptNetPath = 'smali_classes4/com/suda/yzune/wakeupschedule/networking/EncryptNet.smali';
   const encryptNetClass = 'Lcom/suda/yzune/wakeupschedule/networking/EncryptNet;';
   assertPrivateInvokeAbi(await readSmaliClass(candidateRoot, encryptNetPath, encryptNetClass), {
     classDescriptor: encryptNetClass,
-    targetMethodDescriptor: 'OooO0oV(Lo000oooo/o0O0O00;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V',
+    targetMethodDescriptor: 'OooO0oV(Lo00OooOO/OooOOO;LoOo000oo/o000oOoO;LoOo000oo/o000oOoO;)V',
     callers: [
-      { methodDescriptor: 'public final OooO0oo(Lo000oooo/o0O0O00;Lkotlin/jvm/functions/Function1;)V' },
-      { methodDescriptor: 'public static final OooOOO0(Landroid/content/Context;Lo000oooo/o0O0O00;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V' },
-      { methodDescriptor: 'public final OooOOo0(Landroid/content/Context;Lo000oooo/o0O0O00;LoO000OoO/OooO;)Ljava/lang/Object;' },
+      { methodDescriptor: 'public final OooO0oo(Lo00OooOO/OooOOO;LoOo000oo/o000oOoO;)V' },
+      { methodDescriptor: 'public static final OooOOO0(Landroid/content/Context;Lo00OooOO/OooOOO;Lcom/baidu/homework/common/net/OooOo00$Oooo0;Lcom/baidu/homework/common/net/OooOo00$OooOo00;)V' },
+      { methodDescriptor: 'public final OooOOo0(Landroid/content/Context;Lo00OooOO/OooOOO;LoO00ooO0/o0000Ooo;)Ljava/lang/Object;' },
     ],
   }, encryptNetPath);
   const schoolFiles = await assertSchoolTreeUnchanged();
@@ -408,9 +408,9 @@ test('candidate keeps every school implementation, Cookie/session and public par
   }
   const protectedMethods = [
     ...['public static OooO0Oo()Ljava/lang/String;', 'public static OooO()Lcom/suda/yzune/wakeupschedule/login/api/UserInfo;', 'public static OooOO0()Z', 'public static OooO0oo()Ljava/lang/String;']
-      .map((signature) => ['smali_classes6/o0OoOOo.5/o0000Ooo.smali', 'Lo0OoOOo/o0000Ooo;', signature]),
+      .map((signature) => ['smali_classes4/o0o0OOo0.1/o0000O00.smali', 'Lo0o0OOo0/o0000O00;', signature]),
     ...['public OooOOOO(Ljava/lang/reflect/Type;Ljava/util/List;)V', 'public static OooOo0O()Ljava/util/Map;']
-      .map((signature) => ['smali_classes6/com/suda/yzune/wakeupschedule/networking/OooOOO0.smali', 'Lcom/suda/yzune/wakeupschedule/networking/OooOOO0;', signature]),
+      .map((signature) => ['smali_classes4/com/suda/yzune/wakeupschedule/networking/OooOOO0.smali', 'Lcom/suda/yzune/wakeupschedule/networking/OooOOO0;', signature]),
   ];
   const methodHashes = [];
   for (const [relative, descriptor, signature] of protectedMethods) {
@@ -985,19 +985,19 @@ test('candidate preserves official DEX class sets and installs runtime methods i
 test('preservation guards detect JS bridge, parser, Cookie and permission widening mutations', async () => {
   const actualBridge = await readSmaliMethod(
     baselineRoot,
-    'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$configWebView$8.smali',
+    'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$configWebView$8.smali',
     'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv2/ScheduleImportFragmentV2$configWebView$8;',
     'public onAction(Landroid/app/Activity;Lorg/json/JSONObject;Lcom/baidu/homework/common/ui/widget/HybridWebView$OooOo;)V',
   );
   const actualParser = await readSmaliMethod(
     baselineRoot,
-    'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
+    'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
     'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity;',
     'public onCreate(Landroid/os/Bundle;)V',
   );
   const actualCookie = await readSmaliMethod(
     baselineRoot,
-    'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1.smali',
+    'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1.smali',
     'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/parserv1/ScheduleImportFragmentV1;',
     'public onDestroyView()V',
   );
@@ -1046,33 +1046,33 @@ test('T30 exact method and native hash checks identify loader, initialization, a
   const cases = [
     {
       id: 'native-loader-removed',
-      relative: 'smali_classes6/o0oOoO.5/o000OO.smali',
-      classDescriptor: 'Lo0oOoO/o000OO;',
+      relative: 'smali_classes5/oO0000O/OooO00o.smali',
+      classDescriptor: 'LoO0000O/OooO00o;',
       descriptor: 'static constructor <clinit>()V',
       edge: 'Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V',
       mutate: (method) => method.replace('invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V', 'nop'),
     },
     {
       id: 'nativeSetToken-edge-removed',
-      relative: 'smali_classes6/o0oOoO.5/o000OO.smali',
-      classDescriptor: 'Lo0oOoO/o000OO;',
+      relative: 'smali_classes5/oO0000O/OooO00o.smali',
+      classDescriptor: 'LoO0000O/OooO00o;',
       descriptor: 'public static declared-synchronized OooO0o()Z',
       edge: 'NativeHelper;->nativeSetToken(',
       mutate: (method) => method.replace(/    invoke-static \{v0, v2, v3, v4\}, Lcom\/zuoyebang\/baseutil\/NativeHelper;->nativeSetToken\([^\r\n]+/, '    const/4 v0, 0x0'),
     },
     {
       id: 'sync-bootstrap-overall-return',
-      relative: 'smali_classes3/com/baidu/homework/common/net/OooOo00.smali',
+      relative: 'smali_classes2/com/baidu/homework/common/net/OooOo00.smali',
       classDescriptor: 'Lcom/baidu/homework/common/net/OooOo00;',
-      descriptor: 'public static Oooo0oo(Lo000oooo/o0O0O00;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
-      edge: 'Lo000ooO0/OooO0o;->OooO00o(',
+      descriptor: 'public static Oooo0oo(Lo00OooOO/OooOOO;Ljava/lang/Class;ZZ)Ljava/lang/Object;',
+      edge: 'Lo00Ooo00/OooOOO0;->OooO00o(',
       mutate: (method) => `${method.split('\n', 1)[0]}\n    .locals 1\n    const/4 v0, 0x0\n    return-object v0\n.end method\n`,
     },
     {
       id: 'parser-route-rerouted',
-      relative: 'smali_classes6/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
+      relative: 'smali_classes5/com/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity.smali',
       classDescriptor: 'Lcom/suda/yzune/wakeupschedule/scheduleimport/pages/login/ScheduleImportLoginActivity;',
-      descriptor: 'public final o00oO0o(Landroid/os/Bundle;)Ljava/lang/Boolean;',
+      descriptor: 'public final o000000o(Landroid/os/Bundle;)Ljava/lang/Boolean;',
       mutate: (method) => method.replace(/const-string(?:\/jumbo)? (v\d+), "ziyan"/, 'const-string $1, "unknown"'),
     },
   ];

@@ -8,9 +8,9 @@ import { readSmaliMethod } from './smali-helpers.mjs';
 const baseline = path.resolve(process.env.SLIM_BASELINE_DECODED_ROOT ?? 'tools/_cache/slim-v1-decoded');
 const fixtures = path.resolve('tools/_cache/slim-v1-review/fixtures/round-2');
 const files = [
-  'res/layout/jv.xml',
-  'smali_classes6/o0o000o0.1/OooOO0.smali',
-  'smali_classes6/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment.smali',
+  'res/layout/jm.xml',
+  'smali_classes5/o0oo000O/OooOO0.smali',
+  'smali_classes5/com/suda/yzune/wakeupschedule/schedule/pages/main/ScheduleMainFragment.smali',
 ];
 
 async function patchedFixture(t) {
@@ -35,9 +35,9 @@ test('export menu and click binding retain only local iCalendar', async (t) => {
   const root = await patchedFixture(t);
   const xml = await readFile(path.join(root, files[0]), 'utf8');
   assert.deepEqual([...xml.matchAll(/android:id="@id\/([^"]+)"/g)].map((match) => match[1]), ['export_as_cal_file']);
-  const binding = await readSmaliMethod(root, files[1], 'Lo0o000o0/OooOO0;', 'public OooO0o0()V');
+  const binding = await readSmaliMethod(root, files[1], 'Lo0oo000O/OooOO0;', 'public OooO0o0()V');
   const boundIds = [...binding.matchAll(/^\s*const\s+v\d+,\s*(0x7f090[0-9a-f]{3})\s*$/gm)].map((match) => match[1]);
-  assert.deepEqual(boundIds, ['0x7f09027f']);
+  assert.deepEqual(boundIds, ['0x7f090277']);
   assert.ok(binding.indexOf('return-void') > binding.lastIndexOf('setOnClickListener('), 'listeners are bound before the method returns');
   assert.equal((binding.match(/setOnClickListener\(Landroid\/view\/View\$OnClickListener;\)V/g) ?? []).length, 1);
 });
@@ -48,15 +48,15 @@ test('removed share routes return before online helper or viewmodel calls while 
   const continueDefinition = route.indexOf('\n    :slim_share_continue\n');
   assert.ok(continueDefinition >= 0);
   const guard = route.slice(route.indexOf('if-eqz p2, :slim_share_continue'), continueDefinition);
-  assert.match(guard, /0x7f090be1[\s\S]*0x7f090be2[\s\S]*return-object v0/);
+  assert.match(guard, /0x7f090919[\s\S]*0x7f09091a[\s\S]*return-object v0/);
   assert.match(guard, /if-eqz p2, :slim_share_continue\s+invoke-virtual \{p2\}, Ljava\/lang\/Integer;->intValue\(\)I/, 'the guard reads the Integer menu id parameter');
   assert.doesNotMatch(guard, /\bp1\b/, 'the guard never treats the Context parameter as the menu id');
   const returnDefinition = route.indexOf('\n    :slim_share_removed\n');
   assert.match(route.slice(returnDefinition, continueDefinition), /return-object v0/);
   const continuingRoutes = route.slice(continueDefinition);
-  assert.match(continuingRoutes, /0x7f09027f[\s\S]*o00Oo\(Lkotlin\/Lazy;\)Ljava\/lang\/String;[\s\S]*o00O0O00\(Ljava\/lang\/String;\)V/);
-  const onlineShare = route.indexOf('Lo0o00oOO/o0Oo0oo;->OooO00o(Landroidx/fragment/app/FragmentActivity;)V');
-  const onlineRefresh = route.indexOf('ScheduleViewModel;->o000OOo(Landroid/content/Context;)Lkotlinx/coroutines/o00O0OO;');
+  assert.match(continuingRoutes, /0x7f090277[\s\S]*o00Oo\(Lkotlin\/Lazy;\)Ljava\/lang\/String;[\s\S]*o00O0O00\(Ljava\/lang\/String;\)V/);
+  const onlineShare = route.indexOf('Lo0oo0o00/o0ooOOo;->OooO00o(Landroidx/fragment/app/FragmentActivity;)V');
+  const onlineRefresh = route.indexOf('ScheduleViewModel;->o00000O(Landroid/content/Context;)Lkotlinx/coroutines/o00O0OO;');
   assert.ok(onlineShare > continueDefinition && onlineRefresh > continueDefinition,
     'removed online operations remain after the early-return guard for other route inputs');
 });

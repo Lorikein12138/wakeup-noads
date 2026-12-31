@@ -72,7 +72,7 @@ public final class FileImportFlow {
 
     public static synchronized void uploaded(Object job, Object result) {
         Session session = JOBS.get(job);
-        if (!live(session) || !concrete(result, "com.suda.yzune.wakeupschedule.scheduleimport.data.OooO0OO")) return;
+        if (!live(session) || !concrete(result, "com.suda.yzune.wakeupschedule.scheduleimport.data.OooO0o")) return;
         try {
             Object id = result.getClass().getField("OooO00o").get(result);
             if (id instanceof String) session.permits.uploaded(session.upload, (String) id);

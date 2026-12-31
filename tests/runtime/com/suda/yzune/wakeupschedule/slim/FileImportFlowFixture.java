@@ -4,7 +4,7 @@ import java.io.File;
 import java.util.Collections;
 import com.suda.yzune.wakeupschedule.scheduleimport.pages.file.ScheduleImportFileActivity;
 import com.suda.yzune.wakeupschedule.scheduleimport.pages.file.ScheduleImportFileViewModel;
-import com.suda.yzune.wakeupschedule.scheduleimport.data.OooO0OO;
+import com.suda.yzune.wakeupschedule.scheduleimport.data.OooO0o;
 import com.suda.yzune.wakeupschedule.scheduleimport.data.dto.Import;
 import com.suda.yzune.wakeupschedule.scheduleimport.data.dto.CheckResult;
 import com.suda.yzune.wakeupschedule.networking.data.dto.HttpCurrencyRequest;
@@ -47,7 +47,7 @@ public final class FileImportFlowFixture {
         check(FileImportFlow.hasTransport(upload));
         check(FileImportFlow.verifyTransport(upload, uploadUrl));
         check(!FileImportFlow.verifyTransport(upload, "https://elsewhere.example/wakeup/upload/file"));
-        FileImportFlow.uploaded(uploader, new OooO0OO("file-id"));
+        FileImportFlow.uploaded(uploader, new OooO0o("file-id"));
         check(!FileImportFlow.verifyTransport(upload, uploadUrl));
 
         Object parser = new Object();
